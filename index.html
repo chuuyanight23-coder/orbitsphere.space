@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ORBITAL — Space & Earth Observation Platform</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<!-- Leaflet for Real Interactive Maps -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+  :root {
+    --bg: #f5f8ff;
+    --bg-deep: #eef2f9;
+    --surface: #ffffff;
+    --surface-2: #f0f5ff;
+    --fg: #0a1a3f;
+    --fg-muted: #5a6a85;
+    --accent: #0057ff;
+    --accent-bright: #2d7fff;
+    --accent-deep: #002b8c;
+    --accent-soft: rgba(0, 87, 255, 0.08);
+    --cyan: #00d4ff;
+    --border: #dce3f4;
+    --success: #00b377;
+    --warning: #ff9500;
+    --danger: #ff3b5c;
+    --gold: #ffb800;
+  }
+  [data-theme="cyan"] { --accent: #006d8f; --accent-bright: #00b8d4; --accent-deep: #003d4f; --accent-soft: rgba(0, 184, 212, 0.1); }
+  [data-theme="violet"] { --accent: #5b34d9; --accent-bright: #8b5cf6; --accent-deep: #2d1b8c; --accent-soft: rgba(139, 92, 246, 0.1); }
+  [data-theme="emerald"] { --accent: #006d5b; --accent-bright: #00b894; --accent-deep: #003d2f; --accent-soft: rgba(0, 184, 148, 0.1); }
+  [data-theme="graphite"] { --bg: #ffffff; --bg-deep: #f0f2f5; --surface-2: #eef1f6; --fg: #0a0a14; --fg-muted: #5a5a6a; --accent: #1a1a2e; --accent-bright: #3a3a55; --border: #e0e0e8; --accent-soft: rgba(26, 26, 46, 0.06); }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: 'Space Grotesk', sans-serif; background: var(--bg); color: var(--fg); overflow: hidden; height: 100vh; transition: background 0.4s, color 0.4s; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* ===== INTRO ===== */
+  #intro {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 40%, rgba(0,87,255,0.15) 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, rgba(0,212,255,0.1) 0%, transparent 40%), linear-gradient(180deg, #ffffff 0%, #e8efff 60%, #d4dffd 100%);
+    overflow: hidden;
+  }
+  #intro::before {
+    content: ''; position: absolute; inset: 0;
+    background-image: radial-gradient(circle at 20% 30%, rgba(0,87,255,0.04) 1px, transparent 1px), radial-gradient(circle at 70% 80%, rgba(0,212,255,0.04) 1px, transparent 1px), radial-gradient(circle at 40% 60%, rgba(0,87,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px, 80px 80px, 40px 40px; pointer-events: none;
+  }
+  .intro-orbit { position: absolute; border: 1px solid rgba(0,87,255,0.15); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  .intro-orbit::after { content: ''; position: absolute; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 20px var(--accent), 0 0 40px var(--accent); top: -4px; left: 50%; transform: translateX(-50%); }
+  .orbit-1 { width: 320px; height: 320px; animation: spin 12s linear infinite; }
+  .orbit-2 { width: 520px; height: 520px; animation: spin 20s linear infinite reverse; opacity: 0.6; }
+  .orbit-3 { width: 760px; height: 760px; animation: spin 32s linear infinite; opacity: 0.3; }
+  @keyframes spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+  .intro-content { position: relative; z-index: 2; text-align: center; padding: 2rem; max-width: 900px; }
+  .intro-tag { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem; border: 1px solid var(--border); border-radius: 999px; background: rgba(255,255,255,0.7); backdrop-filter: blur(10px); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--accent); margin-bottom: 1.5rem; font-family: 'JetBrains Mono', monospace; }
+  .intro-tag .dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+  .intro-title { font-size: clamp(3.5rem, 12vw, 9rem); font-weight: 700; letter-spacing: -0.05em; line-height: 0.85; background: linear-gradient(180deg, var(--accent-deep) 0%, var(--accent) 50%, var(--accent-bright) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; margin: 0; }
+  .intro-subtitle { font-size: clamp(0.85rem, 1.3vw, 1rem); color: var(--fg-muted); max-width: 580px; margin: 1.25rem auto 2rem; line-height: 1.6; }
+  .intro-info { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; max-width: 720px; margin: 0 auto 2rem; text-align: left; }
+  .intro-info-item { background: rgba(255,255,255,0.6); backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem; }
+  .intro-info-item .ico { width: 32px; height: 32px; background: var(--accent-soft); color: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; margin-bottom: 0.5rem; }
+  .intro-info-item h4 { font-size: 0.8rem; margin: 0 0 0.25rem; font-weight: 600; }
+  .intro-info-item p { font-size: 0.7rem; color: var(--fg-muted); margin: 0; line-height: 1.4; }
+  .intro-btn { display: inline-flex; align-items: center; gap: 0.75rem; padding: 1rem 2.25rem; background: var(--accent); color: white; border: none; border-radius: 999px; font-family: inherit; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.05em; cursor: pointer; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); box-shadow: 0 10px 40px -10px var(--accent); position: relative; overflow: hidden; }
+  .intro-btn::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); transform: translateX(-100%); transition: transform 0.6s; }
+  .intro-btn:hover::before { transform: translateX(100%); }
+  .intro-btn:hover { transform: translateY(-2px); box-shadow: 0 15px 50px -10px var(--accent); }
+  .intro-stats { display: flex; gap: 2.5rem; margin-top: 2.5rem; justify-content: center; font-family: 'JetBrains Mono', monospace; }
+  .intro-stat .num { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .intro-stat .lbl { font-size: 0.65rem; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.15em; margin-top: 0.2rem; }
+  .intro-corner { position: absolute; font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; color: var(--fg-muted); letter-spacing: 0.15em; z-index: 2; }
+  .intro-corner.tl { top: 1.5rem; left: 1.5rem; }
+  .intro-corner.tr { top: 1.5rem; right: 1.5rem; }
+  .intro-corner.bl { bottom: 1.5rem; left: 1.5rem; }
+  .intro-corner.br { bottom: 1.5rem; right: 1.5rem; }
+  .intro-corner .v { color: var(--accent); }
+
+  /* ===== APP ===== */
+  #app { display: none; height: 100vh; }
+  #app.active { display: grid; grid-template-columns: 240px 1fr; }
+  #app.fade-in { animation: appFadeIn 0.8s ease-out; }
+  @keyframes appFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; padding: 1.25rem 0.85rem;
+    z-index: 10; overflow-y: auto;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .sb-logo { display: flex; align-items: center; gap: 0.65rem; padding: 0 0.5rem 1.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
+  .sb-logo .mark { width: 36px; height: 36px; background: var(--accent); color: white; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; }
+  .sb-logo .text { font-weight: 700; font-size: 1rem; letter-spacing: 0.05em; }
+  .sb-section-title { font-size: 0.6rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.2em; padding: 1rem 0.5rem 0.5rem; }
+  .sb-item {
+    display: flex; align-items: center; gap: 0.85rem;
+    padding: 0.65rem 0.85rem; border-radius: 9px; cursor: pointer;
+    color: var(--fg-muted); transition: all 0.2s; font-size: 0.85rem;
+    border: 1px solid transparent; margin-bottom: 0.25rem; font-weight: 500;
+  }
+  .sb-item i { width: 16px; text-align: center; font-size: 0.9rem; }
+  .sb-item:hover { background: var(--surface-2); color: var(--fg); }
+  .sb-item.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 4px 12px -2px var(--accent); }
+  .sb-item .num { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; opacity: 0.5; margin-left: auto; }
+  .sb-item.active .num { opacity: 0.9; }
+  .sb-bottom { margin-top: auto; padding-top: 0.75rem; border-top: 1px solid var(--border); }
+
+  .main { display: grid; grid-template-rows: 60px 1fr; overflow: hidden; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 1.5rem; gap: 1rem; z-index: 20; }
+  .topbar .title { font-weight: 600; font-size: 0.95rem; }
+  .topbar .title .pre { color: var(--fg-muted); font-weight: 400; margin-right: 0.4rem; }
+  .search-box { flex: 1; max-width: 400px; position: relative; }
+  .search-box input { width: 100%; padding: 0.5rem 0.85rem 0.5rem 2.25rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; font-family: inherit; font-size: 0.85rem; color: var(--fg); outline: none; transition: all 0.2s; }
+  .search-box input:focus { border-color: var(--accent); background: var(--surface); }
+  .search-box i { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); color: var(--fg-muted); font-size: 0.85rem; }
+  .topbar-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+  .tb-btn { height: 38px; min-width: 38px; padding: 0 0.75rem; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--fg-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-size: 0.85rem; font-family: inherit; transition: all 0.2s; }
+  .tb-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .tb-btn.signin { background: var(--accent); color: white; border-color: var(--accent); font-weight: 500; padding: 0 1.1rem; }
+  .tb-btn.signin:hover { background: var(--accent-deep); }
+
+  .content { overflow-y: auto; overflow-x: hidden; position: relative; background: var(--bg); }
+  .content::-webkit-scrollbar { width: 6px; }
+  .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Dashboard View */
+  #dashboardView { animation: fadeUp 0.4s ease-out; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Hero with Earth */
+  .hero { position: relative; height: 100vh; min-height: 620px; overflow: hidden; background: linear-gradient(180deg, #050a1f 0%, #0a1a3f 50%, #050a1f 100%); }
+  #earth-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero-overlay { position: relative; z-index: 5; height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 2rem 3rem; color: white; pointer-events: none; }
+  .hero-overlay > * { pointer-events: auto; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; letter-spacing: 0.1em; color: rgba(255,255,255,0.6); }
+  .hero-top .live { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--cyan); }
+  .hero-top .live .dot { width: 8px; height: 8px; background: var(--cyan); border-radius: 50%; animation: pulse 1.5s ease-in-out infinite; box-shadow: 0 0 10px var(--cyan); }
+  .hero-middle { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
+  .hero-headline { max-width: 480px; }
+  .hero-headline h1 { font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 700; line-height: 1; letter-spacing: -0.03em; margin: 0 0 1rem; }
+  .hero-headline h1 .grad { background: linear-gradient(90deg, var(--cyan), white); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero-headline p { font-size: 0.95rem; color: rgba(255,255,255,0.7); line-height: 1.6; margin: 0; }
+  .hero-controls { background: rgba(10, 26, 63, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(0, 212, 255, 0.2); border-radius: 16px; padding: 1.25rem; width: 280px; font-family: 'JetBrains Mono', monospace; }
+  .hero-controls .hc-title { font-size: 0.7rem; color: var(--cyan); letter-spacing: 0.2em; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  .hero-controls .row { display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.8rem; border-bottom: 1px dashed rgba(255,255,255,0.1); }
+  .hero-controls .row:last-child { border: none; }
+  .hero-controls .row .lbl { color: rgba(255,255,255,0.5); }
+  .hero-controls .row .val { color: white; }
+  .hero-controls .row .val.warn { color: var(--warning); }
+  .hero-controls .row .val.ok { color: var(--success); }
+  .hero-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 2rem; }
+  .control-hint { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: rgba(255,255,255,0.4); display: flex; gap: 1.5rem; }
+  .control-hint span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .control-hint i { color: var(--cyan); }
+  .scroll-cue { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; color: rgba(255,255,255,0.5); font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; letter-spacing: 0.2em; }
+  .scroll-cue .line { width: 1px; height: 30px; background: linear-gradient(180deg, var(--cyan), transparent); animation: scrollDown 2s ease-in-out infinite; }
+  @keyframes scrollDown { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+
+  /* App Info */
+  .app-info { padding: 4rem 3rem; background: var(--bg); }
+  .app-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; max-width: 1200px; }
+  @media (max-width: 900px) { .app-info-grid { grid-template-columns: 1fr; } }
+  .app-info-left h2 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 1rem; line-height: 1.1; }
+  .app-info-left h2 .accent { color: var(--accent); }
+  .app-info-left p { font-size: 0.95rem; color: var(--fg-muted); line-height: 1.7; margin: 0 0 1rem; }
+  .app-info-features { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1.5rem; }
+  .app-info-feat { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.85rem; color: var(--fg); font-weight: 500; }
+  .app-info-feat i { color: var(--accent); margin-top: 0.2rem; font-size: 0.8rem; }
+  .app-info-right { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .info-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; transition: all 0.3s; }
+  .info-stat:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.05); }
+  .info-stat .ico { width: 40px; height: 40px; background: var(--accent-soft); color: var(--accent); border-radius: 10px; display: flex; align-items: center; justify-content: center; margin-bottom: 0.75rem; font-size: 1rem; }
+  .info-stat .v { font-size: 1.8rem; font-weight: 700; color: var(--fg); font-family: 'JetBrains Mono', monospace; }
+  .info-stat .l { font-size: 0.75rem; color: var(--fg-muted); margin-top: 0.25rem; }
+  .info-stat .delta { font-size: 0.7rem; color: var(--success); font-family: 'JetBrains Mono', monospace; margin-top: 0.35rem; }
+
+  /* Modules Grid */
+  .modules-section { padding: 3rem 3rem 4rem; background: var(--bg-deep); border-top: 1px solid var(--border); }
+  .section-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2rem; }
+  .section-header h2 { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .section-header .sub { color: var(--fg-muted); font-size: 0.9rem; margin-top: 0.25rem; }
+  .grid-8 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
+  @media (max-width: 1200px) { .grid-8 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .grid-8 { grid-template-columns: 1fr; } }
+  
+  .tool-card { position: relative; height: 260px; border-radius: 16px; overflow: hidden; cursor: pointer; border: 1px solid var(--border); transition: all 0.3s; }
+  .tool-card:hover { transform: translateY(-4px); box-shadow: 0 15px 40px -10px rgba(0,87,255,0.2); }
+  .tc-bg { position: absolute; inset: 0; background-size: cover; background-position: center; transition: transform 0.5s; }
+  .tool-card:hover .tc-bg { transform: scale(1.05); }
+  .tc-content { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,10,31,0.2) 0%, rgba(5,10,31,0.9) 100%); color: white; padding: 1.5rem; display: flex; flex-direction: column; justify-content: flex-end; }
+  .tc-content .num { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--cyan); letter-spacing: 0.2em; margin-bottom: 0.4rem; }
+  .tc-content h3 { font-size: 1.15rem; font-weight: 600; margin: 0 0 0.3rem; }
+  .tc-content p { font-size: 0.8rem; color: rgba(255,255,255,0.7); margin: 0 0 0.85rem; }
+  .tc-content .stats { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 0.75rem; }
+  .tc-content .stats .v { color: white; font-weight: 600; display: flex; align-items: center; gap: 0.3rem; }
+
+  /* Articles */
+  .articles-section { padding: 3rem 3rem 4rem; background: var(--bg); border-top: 1px solid var(--border); }
+  .articles-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1.25rem; }
+  @media (max-width: 900px) { .articles-grid { grid-template-columns: 1fr; } }
+  .article-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; cursor: pointer; transition: all 0.3s; display: flex; flex-direction: column; }
+  .article-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 10px 30px -10px rgba(0,0,0,0.05); }
+  .article-card .img { height: 180px; background-size: cover; background-position: center; position: relative; }
+  .article-card.featured .img { height: 260px; }
+  .article-card .img .badge { position: absolute; top: 1rem; left: 1rem; background: rgba(255,255,255,0.95); color: var(--accent); padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; z-index: 2; }
+  .article-card .body { padding: 1.25rem; flex: 1; display: flex; flex-direction: column; }
+  .article-card .meta { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--fg-muted); margin-bottom: 0.5rem; display: flex; gap: 0.75rem; }
+  .article-card h4 { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; line-height: 1.3; }
+  .article-card.featured h4 { font-size: 1.4rem; }
+  .article-card p { font-size: 0.85rem; color: var(--fg-muted); line-height: 1.5; margin: 0 0 1rem; flex: 1; }
+  .article-card .read { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--accent); display: inline-flex; align-items: center; gap: 0.4rem; }
+
+  /* ===== MODULE VIEW ===== */
+  #moduleView { display: none; padding: 2rem 3rem 4rem; animation: fadeUp 0.4s ease-out; }
+  .mv-top { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+  .mv-back { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 0.85rem; color: var(--fg-muted); font-family: inherit; transition: all 0.2s; font-weight: 500; }
+  .mv-back:hover { color: var(--accent); border-color: var(--accent); }
+  .mv-top h1 { font-size: 1.5rem; font-weight: 700; margin: 0; flex: 1; }
+  .mv-top .live-tag { display: flex; align-items: center; gap: 0.4rem; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--success); background: var(--surface); padding: 0.5rem 0.85rem; border: 1px solid var(--border); border-radius: 10px; }
+  .mv-top .live-tag .dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; animation: pulse 2s infinite; }
+
+  .mv-hero { height: 320px; border-radius: 20px; overflow: hidden; position: relative; margin-bottom: 2rem; background-size: cover; background-position: center; }
+  .mv-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,10,31,0.9) 0%, rgba(5,10,31,0.5) 50%, rgba(5,10,31,0.1) 100%); }
+  .mv-hero-content { position: absolute; bottom: 0; left: 0; padding: 2.5rem; z-index: 2; color: white; max-width: 600px; }
+  .mv-hero-content .num { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--cyan); letter-spacing: 0.2em; margin-bottom: 0.5rem; }
+  .mv-hero-content h2 { font-size: 2.5rem; font-weight: 700; margin: 0 0 0.5rem; line-height: 1; }
+  .mv-hero-content p { font-size: 1rem; color: rgba(255,255,255,0.8); margin: 0; }
+
+  .mv-section-title { font-size: 1.25rem; font-weight: 700; margin: 2.5rem 0 1.25rem; display: flex; align-items: center; gap: 0.6rem; }
+  .mv-section-title .line { flex: 1; height: 1px; background: var(--border); }
+  
+  .mv-features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 1rem; }
+  .mv-feat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; transition: all 0.3s; }
+  .mv-feat-card:hover { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 10px 30px -10px rgba(0,87,255,0.1); }
+  .feat-ico { width: 44px; height: 44px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-bottom: 1rem; }
+  .mv-feat-card h4 { font-size: 1rem; font-weight: 600; margin: 0 0 0.5rem; }
+  .mv-feat-card p { font-size: 0.85rem; color: var(--fg-muted); line-height: 1.6; margin: 0; }
+
+  .mv-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 900px) { .mv-metrics { grid-template-columns: repeat(2, 1fr); } }
+  .mv-metric { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; }
+  .mv-metric .lbl { font-size: 0.7rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; }
+  .mv-metric .v { font-size: 1.8rem; font-weight: 700; color: var(--accent); margin-top: 0.25rem; font-family: 'JetBrains Mono', monospace; }
+  .mv-metric .delta { font-size: 0.75rem; color: var(--success); margin-top: 0.35rem; font-family: 'JetBrains Mono', monospace; }
+  .mv-metric .delta.warn { color: var(--warning); }
+
+  .mv-grid { display: grid; gap: 1.25rem; margin-bottom: 1rem; }
+  .mv-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.5rem; }
+  .mv-card h3 { margin: 0 0 1rem; font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+  .mv-card h3 i { color: var(--accent); }
+  .mv-card .desc { font-size: 0.85rem; color: var(--fg-muted); line-height: 1.6; margin: 0 0 1rem; }
+
+  /* Widgets */
+  .coord-input { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; margin-bottom: 1rem; }
+  .coord-input input { padding: 0.65rem 0.85rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; color: var(--fg); outline: none; }
+  .coord-input input:focus { border-color: var(--accent); }
+  .coord-input button { padding: 0.65rem 1.25rem; background: var(--accent); color: white; border: none; border-radius: 9px; cursor: pointer; font-size: 0.85rem; font-family: inherit; font-weight: 600; }
+  
+  /* Leaflet Map Customization */
+  #lightPollutionMap { height: 500px; border-radius: 12px; border: 1px solid var(--border); z-index: 1; }
+  .map-info-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; margin-top: 1rem; }
+  .map-info-card h4 { margin: 0 0 0.75rem; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+  .map-info-card .data-row { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px dashed var(--border); font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; }
+  .map-info-card .data-row:last-child { border: none; }
+  .map-info-card .data-row .v { color: var(--accent); font-weight: 700; }
+  .map-info-card .data-row .v.danger { color: var(--danger); }
+  .map-info-card .data-row .v.warn { color: var(--warning); }
+  .map-legend { display: flex; gap: 1rem; margin-top: 1rem; font-size: 0.75rem; color: var(--fg-muted); align-items: center; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 0.4rem; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .leaflet-popup-content-wrapper { background: var(--surface); color: var(--fg); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+  .leaflet-popup-content { margin: 0.85rem 1rem; font-family: 'Space Grotesk', sans-serif; }
+  .leaflet-popup-content b { color: var(--accent); }
+
+  .bortle-scale { display: flex; gap: 3px; margin: 1rem 0; }
+  .bortle-step { flex: 1; height: 32px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: white; font-family: 'JetBrains Mono', monospace; cursor: pointer; transition: all 0.2s; opacity: 0.4; }
+  .bortle-step.active { opacity: 1; transform: scaleY(1.1); }
+  .obj-filter { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .obj-filter .fchip { padding: 0.4rem 0.85rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; cursor: pointer; color: var(--fg-muted); transition: all 0.2s; font-family: 'JetBrains Mono', monospace; }
+  .obj-filter .fchip.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .obj-list { max-height: 300px; overflow-y: auto; }
+  .obj-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.75rem; padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--border); font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; align-items: center; }
+  .obj-row .badge { width: 10px; height: 10px; border-radius: 50%; }
+  .obj-row .risk { padding: 0.2rem 0.5rem; border-radius: 5px; font-size: 0.65rem; font-weight: 700; }
+  .obj-row .risk.low { background: rgba(0,179,119,0.15); color: var(--success); }
+  .obj-row .risk.med { background: rgba(255,149,0,0.15); color: var(--warning); }
+  .obj-row .risk.high { background: rgba(255,59,92,0.15); color: var(--danger); }
+  .luminaire-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .luminaire-side { text-align: center; }
+  .luminaire-side .type-badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.7rem; font-family: 'JetBrains Mono', monospace; margin-bottom: 0.75rem; }
+  .luminaire-side.good .type-badge { background: rgba(0,179,119,0.15); color: var(--success); }
+  .luminaire-side.bad .type-badge { background: rgba(255,59,92,0.15); color: var(--danger); }
+  .luminaire-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+  .luminaire-stat .l { color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; }
+  .luminaire-stat .v { font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; }
+  .slider-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+  .slider-row label { font-size: 0.75rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; width: 100px; }
+  .slider-row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .slider-row .val { font-size: 0.75rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; width: 60px; text-align: right; font-weight: 600; }
+  .gauge-wrap { display: flex; align-items: center; gap: 1.25rem; }
+  .gauge { position: relative; width: 130px; height: 130px; flex-shrink: 0; }
+  .gauge svg { transform: rotate(-90deg); }
+  .gauge .gauge-val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gauge .gauge-val .v { font-size: 1.8rem; font-weight: 700; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+  .gauge .gauge-val .l { font-size: 0.65rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
+  .forecast-bars { display: flex; gap: 0.4rem; height: 100px; align-items: flex-end; }
+  .forecast-bar { flex: 1; background: var(--accent-soft); border-radius: 5px 5px 0 0; position: relative; display: flex; align-items: flex-end; justify-content: center; transition: all 0.3s; }
+  .forecast-bar.good { background: rgba(0,179,119,0.3); }
+  .forecast-bar.bad { background: rgba(255,59,92,0.2); }
+  .forecast-bar .lbl { position: absolute; bottom: -20px; font-size: 0.6rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
+  .forecast-bar .v { position: absolute; top: -20px; font-size: 0.6rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+  .pass-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; }
+  .pass-table th { text-align: left; padding: 0.5rem 0.65rem; color: var(--fg-muted); font-size: 0.7rem; border-bottom: 1px solid var(--border); letter-spacing: 0.1em; }
+  .pass-table td { padding: 0.65rem 0.65rem; border-bottom: 1px solid var(--border); }
+  .pass-table tr:hover { background: var(--surface-2); }
+  .sky-map { background: #050a1f; border-radius: 12px; position: relative; overflow: hidden; aspect-ratio: 1; max-width: 320px; margin: 0 auto; }
+  .alert-feed { display: flex; flex-direction: column; gap: 0.5rem; max-height: 300px; overflow-y: auto; }
+  .alert-item { display: flex; gap: 0.75rem; padding: 0.75rem; border-radius: 10px; font-size: 0.8rem; }
+  .alert-item.critical { background: rgba(255,59,92,0.08); border-left: 3px solid var(--danger); }
+  .alert-item.warning { background: rgba(255,149,0,0.08); border-left: 3px solid var(--warning); }
+  .alert-item.info { background: rgba(0,87,255,0.06); border-left: 3px solid var(--accent); }
+  .alert-item .time { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--fg-muted); flex-shrink: 0; }
+  .orbit-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+  .orbit-tab { flex: 1; padding: 0.65rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; cursor: pointer; text-align: center; font-size: 0.8rem; font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); transition: all 0.2s; font-weight: 500; }
+  .orbit-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .calc-result { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 1rem; margin-top: 0.5rem; }
+  .calc-result .row { display: flex; justify-content: space-between; padding: 0.35rem 0; font-size: 0.85rem; font-family: 'JetBrains Mono', monospace; }
+  .calc-result .row .l { color: var(--fg-muted); }
+  .calc-result .row .v { color: var(--accent); font-weight: 700; }
+  .arxiv-feed { display: flex; flex-direction: column; gap: 0.75rem; max-height: 300px; overflow-y: auto; }
+  .arxiv-item { padding: 0.85rem; border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: all 0.2s; }
+  .arxiv-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .forum-thread { display: flex; gap: 0.75rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+  .forum-thread:last-child { border: none; }
+  .forum-thread .avatar { width: 36px; height: 36px; background: var(--accent-soft); color: var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; flex-shrink: 0; }
+  .checklist { display: flex; flex-direction: column; gap: 0.4rem; }
+  .check-item { display: flex; align-items: center; gap: 0.6rem; font-size: 0.85rem; padding: 0.5rem 0.65rem; border-radius: 8px; cursor: pointer; }
+  .check-item:hover { background: var(--surface-2); }
+  .check-item .box { width: 18px; height: 18px; border: 2px solid var(--border); border-radius: 5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .check-item.checked .box { background: var(--accent); border-color: var(--accent); color: white; font-size: 0.7rem; }
+
+  /* Marketplace & Consulting Styles */
+  .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1.25rem; }
+  .product-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: all 0.3s; display: flex; flex-direction: column; }
+  .product-card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.05); }
+  .product-img { height: 160px; background-size: cover; background-position: center; position: relative; }
+  .product-img .cat-badge { position: absolute; top: 0.75rem; right: 0.75rem; background: rgba(255,255,255,0.95); color: var(--accent); padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.65rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+  .product-body { padding: 1rem; flex: 1; display: flex; flex-direction: column; }
+  .product-body h4 { font-size: 0.9rem; font-weight: 600; margin: 0 0 0.35rem; line-height: 1.3; }
+  .product-body .spec { font-size: 0.7rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; margin-bottom: 0.75rem; }
+  .product-body .trust { display: flex; align-items: center; gap: 0.35rem; font-size: 0.7rem; color: var(--success); margin-bottom: 0.75rem; }
+  .product-body .price-row { margin-top: auto; display: flex; justify-content: space-between; align-items: center; }
+  .product-body .price { font-size: 1.1rem; font-weight: 700; color: var(--fg); font-family: 'JetBrains Mono', monospace; }
+  .product-body .buy-btn { background: var(--accent); color: white; border: none; padding: 0.4rem 0.75rem; border-radius: 7px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+  .product-body .buy-btn:hover { background: var(--accent-deep); }
+
+  .consultant-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem; transition: all 0.3s; display: flex; gap: 1rem; }
+  .consultant-card:hover { border-color: var(--accent); }
+  .consultant-avatar { width: 64px; height: 64px; border-radius: 50%; background-size: cover; background-position: center; flex-shrink: 0; border: 2px solid var(--accent); }
+  .consultant-info { flex: 1; }
+  .consultant-info h4 { margin: 0 0 0.25rem; font-size: 0.95rem; }
+  .consultant-info .role { font-size: 0.75rem; color: var(--accent); font-family: 'JetBrains Mono', monospace; margin-bottom: 0.5rem; }
+  .consultant-info .creds { font-size: 0.75rem; color: var(--fg-muted); margin-bottom: 0.5rem; line-height: 1.4; }
+  .consultant-info .rating { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
+  .consultant-info .rating .stars { color: var(--gold); }
+  .consultant-action { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+  .consultant-action .rate { font-size: 1.1rem; font-weight: 700; color: var(--fg); font-family: 'JetBrains Mono', monospace; }
+  .consultant-action .rate span { font-size: 0.7rem; color: var(--fg-muted); font-weight: 400; }
+
+  .booking-calendar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 0.75rem; }
+  .time-slot { padding: 0.6rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; text-align: center; font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; cursor: pointer; transition: 0.2s; }
+  .time-slot:hover { border-color: var(--accent); }
+  .time-slot.selected { background: var(--accent); color: white; border-color: var(--accent); }
+
+  .bid-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; margin-bottom: 0.75rem; }
+  .bid-item h5 { margin: 0 0 0.35rem; font-size: 0.9rem; }
+  .bid-item .budget { color: var(--success); font-weight: 700; font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+  .bid-item .desc { font-size: 0.75rem; color: var(--fg-muted); margin: 0.35rem 0 0.75rem; }
+
+  /* Checkout / Orders */
+  .checkout-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 1.5rem; }
+  @media (max-width: 900px) { .checkout-grid { grid-template-columns: 1fr; } }
+  .pay-method { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
+  .pay-opt { flex: 1; padding: 1rem; border: 2px solid var(--border); border-radius: 12px; text-align: center; cursor: pointer; transition: 0.2s; }
+  .pay-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+  .pay-opt i { font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--fg-muted); }
+  .pay-opt.active i { color: var(--accent); }
+  .pay-opt .name { font-size: 0.8rem; font-weight: 600; }
+
+  .order-item { display: flex; gap: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 0.5rem; }
+  .order-item .img { width: 50px; height: 50px; border-radius: 8px; background-size: cover; }
+  .order-item .info { flex: 1; }
+  .order-item .info h5 { margin: 0 0 0.15rem; font-size: 0.8rem; }
+  .order-item .info .meta { font-size: 0.65rem; color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; }
+  .order-item .status { font-size: 0.65rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 5px; align-self: center; }
+  .order-item .status.delivered { background: rgba(0,179,119,0.15); color: var(--success); }
+  .order-item .status.shipped { background: rgba(0,87,255,0.15); color: var(--accent); }
+  .order-item .status.processing { background: rgba(255,149,0,0.15); color: var(--warning); }
+
+  /* AI */
+  .ai-fab { position: fixed; bottom: 2rem; right: 2rem; width: 56px; height: 56px; background: var(--accent); color: white; border: none; border-radius: 50%; cursor: pointer; box-shadow: 0 10px 30px -5px var(--accent); z-index: 50; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; transition: all 0.3s; }
+  .ai-fab:hover { transform: scale(1.1); }
+  .ai-fab .ping { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: ping 2s ease-out infinite; }
+  @keyframes ping { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+  .ai-panel { position: fixed; bottom: 5.5rem; right: 2rem; width: 380px; max-height: 600px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 30px 60px -16px rgba(0,87,255,0.25); z-index: 51; display: none; flex-direction: column; overflow: hidden; }
+  .ai-panel.open { display: flex; animation: aiSlide 0.3s ease-out; }
+  @keyframes aiSlide { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+  .ai-header { padding: 1rem 1.25rem; background: linear-gradient(135deg, var(--accent), var(--accent-deep)); color: white; display: flex; align-items: center; gap: 0.75rem; }
+  .ai-header .avatar { width: 38px; height: 38px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .ai-header .info { flex: 1; }
+  .ai-header .name { font-weight: 600; font-size: 0.95rem; }
+  .ai-header .status { font-size: 0.7rem; opacity: 0.8; font-family: 'JetBrains Mono', monospace; }
+  .ai-header .close { background: transparent; border: none; color: white; cursor: pointer; opacity: 0.8; }
+  .ai-messages { flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 0.75rem; max-height: 380px; }
+  .ai-messages::-webkit-scrollbar { width: 4px; }
+  .ai-messages::-webkit-scrollbar-thumb { background: var(--border); }
+  .ai-msg { max-width: 85%; padding: 0.65rem 0.9rem; border-radius: 12px; font-size: 0.85rem; line-height: 1.5; }
+  .ai-msg.user { background: var(--accent); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .ai-msg.bot { background: var(--surface-2); color: var(--fg); align-self: flex-start; border-bottom-left-radius: 4px; }
+  .ai-msg.bot strong { color: var(--accent); }
+  .ai-suggestions { padding: 0 1.25rem 0.75rem; display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .ai-sug { padding: 0.3rem 0.75rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; font-size: 0.75rem; cursor: pointer; color: var(--fg-muted); transition: all 0.2s; }
+  .ai-sug:hover { color: var(--accent); border-color: var(--accent); }
+  .ai-input { padding: 0.85rem 1.25rem; border-top: 1px solid var(--border); display: flex; gap: 0.5rem; }
+  .ai-input input { flex: 1; padding: 0.65rem 0.85rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.85rem; color: var(--fg); outline: none; }
+  .ai-input input:focus { border-color: var(--accent); }
+  .ai-input button { width: 40px; height: 40px; background: var(--accent); color: white; border: none; border-radius: 10px; cursor: pointer; flex-shrink: 0; }
+
+  /* Modals */
+  .modal-bg { position: fixed; inset: 0; background: rgba(5, 10, 31, 0.7); backdrop-filter: blur(8px); z-index: 2000; display: none; align-items: center; justify-content: center; padding: 1.5rem; }
+  .modal-bg.open { display: flex; animation: modalIn 0.3s ease-out; }
+  @keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal { background: var(--surface); border-radius: 20px; width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; box-shadow: 0 30px 80px -10px rgba(0,0,0,0.3); }
+  .modal-head { padding: 1.5rem 1.5rem 1rem; display: flex; justify-content: space-between; align-items: flex-start; }
+  .modal-head h3 { margin: 0; font-size: 1.4rem; font-weight: 700; }
+  .modal-head p { margin: 0.25rem 0 0; color: var(--fg-muted); font-size: 0.85rem; }
+  .modal-head .close { background: var(--surface-2); border: none; width: 34px; height: 34px; border-radius: 9px; cursor: pointer; color: var(--fg-muted); }
+  .modal-body { padding: 1rem 1.5rem 1.5rem; }
+  .tabs { display: flex; background: var(--surface-2); border-radius: 12px; padding: 4px; margin-bottom: 1.25rem; }
+  .tab { flex: 1; padding: 0.6rem; background: transparent; border: none; border-radius: 9px; cursor: pointer; font-family: inherit; font-size: 0.85rem; color: var(--fg-muted); transition: all 0.2s; font-weight: 500; }
+  .tab.active { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+  .field { margin-bottom: 1rem; }
+  .field label { display: block; font-size: 0.75rem; font-family: 'JetBrains Mono', monospace; color: var(--fg-muted); margin-bottom: 0.4rem; letter-spacing: 0.1em; }
+  .field input, .field select { width: 100%; padding: 0.75rem 1rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.95rem; color: var(--fg); outline: none; }
+  .field input:focus, .field select:focus { border-color: var(--accent); background: var(--surface); }
+  .field .hint { font-size: 0.7rem; color: var(--fg-muted); margin-top: 0.4rem; font-family: 'JetBrains Mono', monospace; }
+  .btn-primary { width: 100%; padding: 0.85rem; background: var(--accent); color: white; border: none; border-radius: 10px; font-family: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+  .btn-primary:hover { background: var(--accent-deep); }
+  .btn-secondary { width: 100%; padding: 0.85rem; background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 0.9rem; cursor: pointer; margin-top: 0.5rem; font-weight: 500; }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .divider { display: flex; align-items: center; gap: 1rem; color: var(--fg-muted); font-size: 0.75rem; margin: 1.25rem 0; font-family: 'JetBrains Mono', monospace; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .contact-link { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; background: var(--surface-2); border-radius: 10px; margin-bottom: 0.5rem; cursor: pointer; color: var(--fg); text-decoration: none; font-size: 0.85rem; }
+  .contact-link:hover { background: var(--accent-soft); color: var(--accent); }
+  .contact-link i { color: var(--accent); width: 18px; }
+  .theme-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .theme-opt { flex: 1; min-width: 80px; padding: 0.75rem 0.5rem; background: var(--surface-2); border: 2px solid var(--border); border-radius: 10px; cursor: pointer; text-align: center; transition: all 0.2s; }
+  .theme-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+  .theme-opt .swatch { width: 24px; height: 24px; border-radius: 50%; margin: 0 auto 0.4rem; border: 2px solid white; box-shadow: 0 0 0 1px var(--border); }
+  .theme-opt .lbl { font-size: 0.7rem; font-family: 'JetBrains Mono', monospace; }
+
+  /* Toast */
+  .toast { position: fixed; top: 1.5rem; left: 50%; transform: translateX(-50%) translateY(-100px); background: var(--fg); color: white; padding: 0.75rem 1.25rem; border-radius: 12px; z-index: 3000; transition: transform 0.3s ease-out; display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; box-shadow: 0 20px 50px -10px rgba(0,0,0,0.3); }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast i { color: var(--cyan); }
+
+  @media (max-width: 768px) {
+    #app.active { grid-template-columns: 60px 1fr; }
+    .sb-item span:not(.num) { display: none; }
+    .sb-item .num { display: none; }
+    .sb-logo .text { display: none; }
+    .sb-section-title { display: none; }
+    .hero-overlay { padding: 1rem; }
+    .hero-controls { display: none; }
+    .app-info, .modules-section, .articles-section, #moduleView { padding: 1.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== INTRO ===== -->
+<div id="intro">
+  <div class="intro-orbit orbit-1"></div>
+  <div class="intro-orbit orbit-2"></div>
+  <div class="intro-orbit orbit-3"></div>
+  <div class="intro-corner tl">SYSTEM <span class="v">ONLINE</span></div>
+  <div class="intro-corner tr">v 3.04.1 / <span class="v">STABLE</span></div>
+  <div class="intro-corner bl">LAT 28.5729° N / LON 80.6490° W</div>
+  <div class="intro-corner br">UPLINK <span class="v">SECURED</span></div>
+  <div class="intro-content">
+    <div class="intro-tag"><span class="dot"></span> ORBITAL OBSERVATION NETWORK</div>
+    <h1 class="intro-title">ORBITAL</h1>
+    <p class="intro-subtitle">Real-time space and Earth intelligence platform. Monitor sky quality, track orbital debris, analyze atmosphere, predict satellite passes, and collaborate with researchers worldwide.</p>
+    <div class="intro-info">
+      <div class="intro-info-item"><div class="ico"><i class="fas fa-satellite-dish"></i></div><h4>Live Tracking</h4><p>36,000+ objects monitored in real-time with TLE data from Space-Track</p></div>
+      <div class="intro-info-item"><div class="ico"><i class="fas fa-cloud-sun"></i></div><h4>Atmospheric Data</h4><p>Real-time seeing, transparency, and sky quality from global sensor networks</p></div>
+      <div class="intro-info-item"><div class="ico"><i class="fas fa-users"></i></div><h4>Community Research</h4><p>arXiv integration, forums, and shared datasets for 1,420+ researchers</p></div>
+    </div>
+    <button class="intro-btn" id="enterBtn">INITIATE LAUNCH SEQUENCE <i class="fas fa-arrow-right"></i></button>
+    <div class="intro-stats">
+      <div class="intro-stat"><div class="num">10</div><div class="lbl">Modules</div></div>
+      <div class="intro-stat"><div class="num">36K+</div><div class="lbl">Objects</div></div>
+      <div class="intro-stat"><div class="num">24/7</div><div class="lbl">Live</div></div>
+      <div class="intro-stat"><div class="num">1,420</div><div class="lbl">Researchers</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP ===== -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="sb-logo">
+      <div class="mark">O</div>
+      <div class="text">ORBITAL</div>
+    </div>
+    <div class="sb-section-title">MAIN</div>
+    <div class="sb-item active" data-view="home"><i class="fas fa-globe"></i> <span>Earth View</span></div>
+    <div class="sb-item" data-view="orders"><i class="fas fa-box"></i> <span>My Orders</span></div>
+    <div class="sb-item" data-view="articles"><i class="fas fa-newspaper"></i> <span>Articles</span></div>
+    
+    <div class="sb-section-title">OBSERVATION MODULES</div>
+    <div class="sb-item" data-module="1"><i class="fas fa-star"></i> <span>Sky Quality Monitor</span> <span class="num">01</span></div>
+    <div class="sb-item" data-module="2"><i class="fas fa-satellite"></i> <span>Debris Tracker</span> <span class="num">02</span></div>
+    <div class="sb-item" data-module="3"><i class="fas fa-lightbulb"></i> <span>Light Pollution</span> <span class="num">03</span></div>
+    <div class="sb-item" data-module="4"><i class="fas fa-cloud"></i> <span>Atmosphere</span> <span class="num">04</span></div>
+    <div class="sb-item" data-module="5"><i class="fas fa-broadcast-tower"></i> <span>Satellite Pass</span> <span class="num">05</span></div>
+    <div class="sb-item" data-module="6"><i class="fas fa-sun"></i> <span>Space Weather</span> <span class="num">06</span></div>
+    <div class="sb-item" data-module="7"><i class="fas fa-flask"></i> <span>Eng. Sandbox</span> <span class="num">07</span></div>
+    <div class="sb-item" data-module="8"><i class="fas fa-users"></i> <span>Community</span> <span class="num">08</span></div>
+
+    <div class="sb-section-title">ORBITSPHERE</div>
+    <div class="sb-item" data-module="9"><i class="fas fa-store"></i> <span>Marketplace</span> <span class="num">09</span></div>
+    <div class="sb-item" data-module="10"><i class="fas fa-handshake"></i> <span>Consulting</span> <span class="num">10</span></div>
+
+    <div class="sb-bottom">
+      <div class="sb-section-title">SETTINGS</div>
+      <div class="sb-item" id="themeBtn"><i class="fas fa-palette"></i> <span>Theme Color</span></div>
+      <div class="sb-item" id="helpBtn"><i class="fas fa-question-circle"></i> <span>Help & Contact</span></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="title"><span class="pre">ORBITAL /</span> <span id="pageTitle">Earth View</span></div>
+      <div class="search-box"><i class="fas fa-search"></i><input type="text" placeholder="Search modules, products, data..." id="searchInput"></div>
+      <div class="topbar-actions">
+        <button class="tb-btn" id="contactBtn"><i class="fas fa-headset"></i></button>
+        <button class="tb-btn signin" id="signinBtn"><i class="fas fa-user-astronaut"></i> Sign In</button>
+      </div>
+    </header>
+
+    <div class="content" id="content">
+      
+      <!-- DASHBOARD VIEW -->
+      <div id="dashboardView">
+        <section class="hero">
+          <canvas id="earth-canvas"></canvas>
+          <div class="hero-overlay">
+            <div class="hero-top">
+              <div><div>ORBITAL / EARTH OBSERVATION</div><div style="margin-top:0.2rem;color:rgba(255,255,255,0.4)">REAL-TIME PLANETARY MONITORING</div></div>
+              <div class="live"><span class="dot"></span> LIVE FEED — T+ 14,392:08:42:11</div>
+            </div>
+            <div class="hero-middle">
+              <div class="hero-headline">
+                <h1>Earth, <span class="grad">observed</span><br>from above.</h1>
+                <p>Drag to rotate the planet. Scroll to zoom. Open any of the 10 modules from the sidebar — each opens a dedicated workspace while keeping the sidebar accessible.</p>
+              </div>
+              <div class="hero-controls">
+                <div class="hc-title"><i class="fas fa-satellite-dish"></i> LIVE TELEMETRY</div>
+                <div class="row"><span class="lbl">Tracked Objects</span><span class="val">36,872</span></div>
+                <div class="row"><span class="lbl">Active Satellites</span><span class="val ok">8,431</span></div>
+                <div class="row"><span class="lbl">Debris Pieces</span><span class="val warn">28,441</span></div>
+                <div class="row"><span class="lbl">Solar Wind</span><span class="val">412 km/s</span></div>
+                <div class="row"><span class="lbl">Kp Index</span><span class="val ok">2.3</span></div>
+                <div class="row"><span class="lbl">Atmosphere</span><span class="val">STABLE</span></div>
+              </div>
+            </div>
+            <div class="hero-bottom">
+              <div class="control-hint">
+                <span><i class="fas fa-mouse"></i> DRAG TO ROTATE</span>
+                <span><i class="fas fa-arrows-up-down"></i> SCROLL TO ZOOM</span>
+                <span><i class="fas fa-list"></i> OPEN MODULES IN SIDEBAR</span>
+              </div>
+              <div class="scroll-cue"><span>SCROLL FOR MORE</span><div class="line"></div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="app-info">
+          <div class="app-info-grid">
+            <div class="app-info-left">
+              <h2>One platform for <span class="accent">space & Earth</span> observation.</h2>
+              <p>ORBITAL integrates real-time data from Space-Track, NOAA Space Weather Prediction Center, meteorological APIs, and global SQM sensor networks into a single workspace.</p>
+              <p>Each of the 10 modules in the sidebar opens a dedicated workspace with live data, interactive visualizations, and exportable reports. Click any module to launch it.</p>
+              <div class="app-info-features">
+                <div class="app-info-feat"><i class="fas fa-check"></i> TLE data from Space-Track</div>
+                <div class="app-info-feat"><i class="fas fa-check"></i> NOAA space weather integration</div>
+                <div class="app-info-feat"><i class="fas fa-check"></i> Real-time SQM sensor network</div>
+                <div class="app-info-feat"><i class="fas fa-check"></i> arXiv research paper feed</div>
+                <div class="app-info-feat"><i class="fas fa-check"></i> Keplerian orbit propagation</div>
+                <div class="app-info-feat"><i class="fas fa-check"></i> Bortle scale mapping</div>
+              </div>
+            </div>
+            <div class="app-info-right">
+              <div class="info-stat"><div class="ico"><i class="fas fa-satellite"></i></div><div class="v">36,872</div><div class="l">TRACKED OBJECTS</div><div class="delta">+14 today</div></div>
+              <div class="info-stat"><div class="ico"><i class="fas fa-bolt"></i></div><div class="v">412</div><div class="l">SOLAR WIND km/s</div><div class="delta">quiet</div></div>
+              <div class="info-stat"><div class="ico"><i class="fas fa-star"></i></div><div class="v">5.8</div><div class="l">LIMITING MAGNITUDE</div><div class="delta">Bortle 4.2</div></div>
+              <div class="info-stat"><div class="ico"><i class="fas fa-users"></i></div><div class="v">1,420</div><div class="l">RESEARCHERS</div><div class="delta">+32 this week</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="modules-section" id="modulesSection">
+          <div class="section-header">
+            <div><h2>Observation & Commerce Modules</h2><div class="sub">Available in the sidebar — click any module to open its workspace</div></div>
+          </div>
+          <div class="grid-8" id="modulesGrid"></div>
+        </section>
+
+        <section class="articles-section" id="articlesSection">
+          <div class="section-header"><div><h2>Research & Articles</h2><div class="sub">Read about space and Earth problems — solutions, data, and ongoing research</div></div></div>
+          <div class="articles-grid" id="articlesGrid"></div>
+        </section>
+      </div>
+
+      <!-- MODULE VIEW -->
+      <div id="moduleView"></div>
+
+      <!-- ORDERS VIEW -->
+      <div id="ordersView" style="display:none; padding: 2rem 3rem 4rem;"></div>
+
+    </div>
+  </div>
+</div>
+
+<!-- AI Assistant -->
+<button class="ai-fab" id="aiFab"><span class="ping"></span><i class="fas fa-robot"></i></button>
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-header">
+    <div class="avatar"><i class="fas fa-robot"></i></div>
+    <div class="info"><div class="name">ORBIT-AI</div><div class="status"><span style="display:inline-block;width:6px;height:6px;background:#4ade80;border-radius:50%;margin-right:4px"></span> ONLINE</div></div>
+    <button class="close" id="aiClose"><i class="fas fa-times"></i></button>
+  </div>
+  <div class="ai-messages" id="aiMessages"><div class="ai-msg bot">Hello, researcher. I'm <strong>ORBIT-AI</strong>. Ask me about sky quality, debris, satellite passes, space weather, or any module.</div></div>
+  <div class="ai-suggestions">
+    <span class="ai-sug">Track debris near ISS</span>
+    <span class="ai-sug">Best stargazing tonight</span>
+    <span class="ai-sug">Solar storm forecast</span>
+    <span class="ai-sug">Explain Kp index</span>
+  </div>
+  <div class="ai-input"><input type="text" id="aiInput" placeholder="Ask ORBIT-AI anything..."><button id="aiSend"><i class="fas fa-paper-plane"></i></button></div>
+</div>
+
+<!-- Checkout Modal -->
+<div class="modal-bg" id="checkoutModal">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h3>Secure Checkout</h3><p id="checkoutItemName">Complete your purchase</p></div>
+      <button class="close" data-close><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>SELECT PAYMENT METHOD</label>
+        <div class="pay-method">
+          <div class="pay-opt active" data-pay="stripe"><i class="fab fa-stripe-s"></i><div class="name">Stripe</div></div>
+          <div class="pay-opt" data-pay="paypal"><i class="fab fa-paypal"></i><div class="name">PayPal</div></div>
+          <div class="pay-opt" data-pay="crypto"><i class="fab fa-bitcoin"></i><div class="name">Crypto</div></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>SHIPPING LOCATION</label>
+        <select id="shipLocation">
+          <option>North America — $15.00</option>
+          <option>Europe — $20.00</option>
+          <option>Asia / Pacific — $35.00</option>
+          <option>Digital Delivery (Free)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>CARD DETAILS (SIMULATED)</label>
+        <input type="text" placeholder="4242 4242 4242 4242">
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:700;margin:1.5rem 0;font-family:'JetBrains Mono',monospace">
+        <span>TOTAL:</span>
+        <span id="checkoutTotal" style="color:var(--accent)">$0.00</span>
+      </div>
+      <button class="btn-primary" id="checkoutSubmit">Pay Securely Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic Modals -->
+<div class="modal-bg" id="signinModal"><div class="modal"><div class="modal-head"><div><h3>Sign In to ORBITAL</h3><p>Access personalized tracking and research tools</p></div><button class="close" data-close><i class="fas fa-times"></i></button></div><div class="modal-body"><div class="tabs"><button class="tab active" data-tab="email">Email</button><button class="tab" data-tab="number">Number</button><button class="tab" data-tab="contact">Contact</button></div><div class="tab-content" id="tab-email"><div class="field"><label>EMAIL ADDRESS</label><input type="email" placeholder="researcher@orbital.io"></div><div class="field"><label>PASSWORD</label><input type="password" placeholder="••••••••"><div class="hint">Use 8+ characters with numbers and symbols</div></div><button class="btn-primary" id="signinSubmit">Sign In</button><button class="btn-secondary">Create new account</button><div class="divider">OR CONTINUE WITH</div><div style="display:flex;gap:0.4rem"><button class="btn-secondary" style="margin:0"><i class="fab fa-google"></i> Google</button><button class="btn-secondary" style="margin:0"><i class="fab fa-github"></i> GitHub</button></div></div><div class="tab-content" id="tab-number" style="display:none"><div class="field"><label>PHONE NUMBER</label><input type="tel" placeholder="+1 (555) 123-4567"><div class="hint">We'll send a verification code via SMS</div></div><div class="field"><label>VERIFICATION CODE</label><input type="text" placeholder="6-digit code" maxlength="6"></div><button class="btn-primary" id="signinSubmit2">Verify & Sign In</button><button class="btn-secondary">Send code via call instead</button></div><div class="tab-content" id="tab-contact" style="display:none"><p style="color:var(--fg-muted);font-size:0.85rem;margin-top:0">Having trouble? Reach our support team — we respond within 4 hours.</p><a class="contact-link"><i class="fas fa-envelope"></i> support@orbital.io</a><a class="contact-link"><i class="fas fa-phone"></i> +1 (555) 042-7891</a><a class="contact-link"><i class="fab fa-discord"></i> discord.gg/orbital</a><a class="contact-link"><i class="fab fa-twitter"></i> @orbital_help</a></div></div></div></div>
+<div class="modal-bg" id="themeModal"><div class="modal"><div class="modal-head"><div><h3>Choose App Color</h3><p>Personalize your ORBITAL experience</p></div><button class="close" data-close><i class="fas fa-times"></i></button></div><div class="modal-body"><div class="theme-row"><div class="theme-opt active" data-theme="default"><div class="swatch" style="background:#0057ff"></div><div class="lbl">DEEP BLUE</div></div><div class="theme-opt" data-theme="cyan"><div class="swatch" style="background:#00b8d4"></div><div class="lbl">CYAN</div></div><div class="theme-opt" data-theme="violet"><div class="swatch" style="background:#8b5cf6"></div><div class="lbl">VIOLET</div></div><div class="theme-opt" data-theme="emerald"><div class="swatch" style="background:#00b894"></div><div class="lbl">EMERALD</div></div><div class="theme-opt" data-theme="graphite"><div class="swatch" style="background:#1a1a2e"></div><div class="lbl">GRAPHITE</div></div></div></div></div></div>
+<div class="modal-bg" id="helpModal"><div class="modal"><div class="modal-head"><div><h3>Help & Contact</h3><p>Get assistance with any ORBITAL feature</p></div><button class="close" data-close><i class="fas fa-times"></i></button></div><div class="modal-body"><div class="field"><label>DESCRIBE YOUR PROBLEM</label><input type="text" placeholder="e.g. Satellite pass predictor not loading"></div><div class="field"><label>YOUR CONTACT</label><input type="text" placeholder="Email or phone number"></div><button class="btn-primary" id="helpSubmit">Submit Ticket</button><div class="divider">DIRECT CONTACT</div><a class="contact-link"><i class="fas fa-envelope"></i> support@orbital.io</a><a class="contact-link"><i class="fas fa-phone"></i> +1 (555) 042-7891</a><a class="contact-link"><i class="fab fa-discord"></i> Join our community Discord</a></div></div></div>
+<div class="modal-bg" id="articleModal"><div class="modal" style="max-width:680px"><div class="modal-head" style="background:linear-gradient(135deg,var(--accent-deep),var(--accent-bright));color:white;border-radius:20px 20px 0 0;padding:2rem 1.5rem"><div><div class="meta" id="artMeta" style="color:rgba(255,255,255,0.7);font-family:'JetBrains Mono',monospace;font-size:0.75rem;margin-bottom:0.5rem"></div><h3 id="artTitle" style="color:white;margin:0;font-size:1.5rem"></h3></div><button class="close" data-close style="background:rgba(255,255,255,0.2);color:white"><i class="fas fa-times"></i></button></div><div class="modal-body" id="artBody"></div></div></div>
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i> <span id="toastMsg">Done</span></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// INTRO
+const intro = document.getElementById('intro');
+const app = document.getElementById('app');
+document.getElementById('enterBtn').addEventListener('click', () => {
+  intro.style.transition = 'opacity 0.7s, transform 0.7s';
+  intro.style.opacity = '0';
+  intro.style.transform = 'scale(1.1)';
+  setTimeout(() => { intro.style.display = 'none'; app.classList.add('active', 'fade-in'); initEarth(); showToast('Welcome to ORBITAL. Earth link established.'); }, 700);
+});
+
+// 3D EARTH
+let earthInitialized = false;
+function initEarth() {
+  if (earthInitialized) return; earthInitialized = true;
+  const canvas = document.getElementById('earth-canvas');
+  const container = canvas.parentElement;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050a1f);
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+  camera.position.set(0, 1, 7);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true; controls.dampingFactor = 0.05; controls.minDistance = 3; controls.maxDistance = 15; controls.enablePan = false; controls.autoRotate = true; controls.autoRotateSpeed = 0.3;
+  
+  const starsGeo = new THREE.BufferGeometry();
+  const starCount = 6000; const sp = new Float32Array(starCount * 3); const sc = new Float32Array(starCount * 3); const ss = new Float32Array(starCount);
+  for (let i = 0; i < starCount; i++) {
+    const r = 80 + Math.random() * 120; const t = Math.random() * Math.PI * 2; const p = Math.acos(2 * Math.random() - 1);
+    sp[i*3] = r * Math.sin(p) * Math.cos(t); sp[i*3+1] = r * Math.sin(p) * Math.sin(t); sp[i*3+2] = r * Math.cos(p);
+    const c = Math.random();
+    if (c < 0.7) { sc[i*3]=1; sc[i*3+1]=1; sc[i*3+2]=1; } else if (c < 0.85) { sc[i*3]=0.6; sc[i*3+1]=0.8; sc[i*3+2]=1; } else { sc[i*3]=1; sc[i*3+1]=0.9; sc[i*3+2]=0.7; }
+    ss[i] = Math.random() * 0.4 + 0.1;
+  }
+  starsGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  starsGeo.setAttribute('aColor', new THREE.BufferAttribute(sc, 3));
+  starsGeo.setAttribute('aSize', new THREE.BufferAttribute(ss, 1));
+  const starsMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `attribute vec3 aColor; attribute float aSize; varying vec3 vColor; uniform float uTime; void main() { vColor = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); float tw = 0.7 + 0.3 * sin(uTime * 2.0 + position.x * 10.0); gl_PointSize = aSize * 6.0 * tw * (300.0 / -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vColor; void main() { vec2 c = gl_PointCoord - vec2(0.5); float d = length(c); if (d > 0.5) discard; float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vColor, a); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  scene.add(new THREE.Points(starsGeo, starsMat));
+
+  const tex = createEarthTexture();
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(2, 96, 96), new THREE.MeshPhongMaterial({ map: tex, specular: 0x222244, shininess: 8, bumpMap: tex, bumpScale: 0.04 }));
+  scene.add(earth);
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(2.18, 64, 64), new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0x2d7fff) } },
+    vertexShader: `varying vec3 vNormal; void main() { vNormal = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `varying vec3 vNormal; uniform vec3 uColor; void main() { float i = pow(0.65 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 2.5); gl_FragColor = vec4(uColor, 1.0) * i; }`,
+    side: THREE.BackSide, blending: THREE.AdditiveBlending, transparent: true
+  })));
+
+  const cc = document.createElement('canvas'); cc.width = 1024; cc.height = 512; const cx = cc.getContext('2d');
+  for (let i = 0; i < 200; i++) { const x = Math.random() * 1024, y = Math.random() * 512, r = Math.random() * 30 + 10; const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, Math.PI*2); cx.fill(); }
+  earth.add(new THREE.Mesh(new THREE.SphereGeometry(2.04, 64, 64), new THREE.MeshPhongMaterial({ map: new THREE.CanvasTexture(cc), transparent: true, opacity: 0.4, depthWrite: false })));
+
+  const debrisGroup = new THREE.Group(); scene.add(debrisGroup);
+  const dGeo = new THREE.SphereGeometry(0.025, 6, 6);
+  for (let i = 0; i < 500; i++) { const piece = new THREE.Mesh(dGeo, new THREE.MeshBasicMaterial({ color: Math.random() > 0.8 ? 0xff9500 : 0xff3b5c })); const oR = 2.5 + Math.random() * 1.8, a = Math.random() * Math.PI * 2, t = (Math.random() - 0.5) * 0.4; piece.position.set(Math.cos(a) * oR, Math.sin(t) * oR * 0.3, Math.sin(a) * oR); piece.userData = { oR, a, t, s: 0.001 + Math.random() * 0.003 }; debrisGroup.add(piece); }
+  const satGroup = new THREE.Group(); scene.add(satGroup);
+  const sGeo = new THREE.SphereGeometry(0.05, 8, 8);
+  for (let i = 0; i < 25; i++) { const sat = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ color: 0x00d4ff })); const oR = 2.4 + Math.random() * 1.5, a = Math.random() * Math.PI * 2, t = (Math.random() - 0.5) * 0.8; sat.position.set(Math.cos(a) * oR, Math.sin(t) * oR * 0.5, Math.sin(a) * oR); sat.userData = { oR, a, t, s: 0.002 + Math.random() * 0.002 }; const halo = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x00d4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending })); halo.scale.set(0.3, 0.3, 1); sat.add(halo); satGroup.add(sat); }
+
+  scene.add(new THREE.AmbientLight(0x1a2a4f, 1));
+  const sun = new THREE.DirectionalLight(0xfff4e6, 1.3); sun.position.set(5, 3, 5); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x2d7fff, 0.6); rim.position.set(-5, 2, -3); scene.add(rim);
+
+  const clock = new THREE.Clock();
+  function animate() {
+    const t = clock.getElapsedTime(); controls.update();
+    starsMat.uniforms.uTime.value = t;
+    earth.rotation.y += 0.0005;
+    debrisGroup.children.forEach(p => { p.userData.a += p.userData.s; p.position.x = Math.cos(p.userData.a) * p.userData.oR; p.position.z = Math.sin(p.userData.a) * p.userData.oR; });
+    satGroup.children.forEach(s => { s.userData.a += s.userData.s; s.position.x = Math.cos(s.userData.a) * s.userData.oR; s.position.z = Math.sin(s.userData.a) * s.userData.oR; });
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+  window.addEventListener('resize', () => { camera.aspect = container.clientWidth / container.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(container.clientWidth, container.clientHeight); });
+}
+
+function createEarthTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const ctx = c.getContext('2d');
+  const og = ctx.createLinearGradient(0, 0, 0, 1024); og.addColorStop(0, '#0a1f4a'); og.addColorStop(0.3, '#0c2d6b'); og.addColorStop(0.5, '#1144aa'); og.addColorStop(0.7, '#0c2d6b'); og.addColorStop(1, '#0a1f4a');
+  ctx.fillStyle = og; ctx.fillRect(0, 0, 2048, 1024);
+  const continents = [
+    { pts: [[300,180],[450,150],[550,200],[600,280],[580,360],[500,420],[400,440],[320,400],[280,320]], color: '#2a5e3a' },
+    { pts: [[520,520],[580,500],[620,560],[620,680],[580,780],[540,820],[510,780],[490,650],[490,560]], color: '#2e6b3a' },
+    { pts: [[950,200],[1080,190],[1140,240],[1120,300],[1040,320],[960,290]], color: '#3a6e3a' },
+    { pts: [[980,360],[1100,340],[1180,400],[1200,540],[1180,680],[1100,750],[1040,760],[1000,680],[970,540],[960,440]], color: '#8b6b3a' },
+    { pts: [[1150,180],[1450,160],[1650,200],[1750,260],[1720,340],[1620,380],[1450,400],[1280,380],[1180,320]], color: '#3a6e3a' },
+    { pts: [[1550,640],[1700,620],[1770,680],[1740,740],[1640,760],[1560,720]], color: '#a07a3a' },
+    { pts: [[0,920],[2048,920],[2048,1024],[0,1024]], color: '#e8f4fa' }
+  ];
+  continents.forEach(cn => { ctx.fillStyle = cn.color; ctx.beginPath(); cn.pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fill(); });
+  for (let i = 0; i < 2000; i++) { const x = Math.random() * 2048, y = Math.random() * 1024, r = Math.random() * 4; const d = ctx.getImageData(x, y, 1, 1).data; if (d[1] > d[2]) { ctx.fillStyle = `rgba(${Math.random()*60+40},${Math.random()*60+60},${Math.random()*40+20},0.3)`; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); } }
+  const pg1 = ctx.createLinearGradient(0, 0, 0, 120); pg1.addColorStop(0, 'rgba(255,255,255,0.95)'); pg1.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = pg1; ctx.fillRect(0, 0, 2048, 120);
+  const pg2 = ctx.createLinearGradient(0, 904, 0, 1024); pg2.addColorStop(0, 'rgba(255,255,255,0)'); pg2.addColorStop(1, 'rgba(255,255,255,0.95)'); ctx.fillStyle = pg2; ctx.fillRect(0, 904, 2048, 120);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+}
+
+// MODULES DATA
+const modules = [
+  { id: 1, name: 'Sky Quality Monitor', cat: 'Earth', icon: 'fa-star', tech: 'SQM & Elevation Correction', img: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'Predictive Light Pollution Modeling', d: 'Uses urban growth datasets to forecast Bortle scale degradation over 5–10 year intervals.', icon: 'fa-chart-line' }, { t: 'Hardware Integration', d: 'Real-time data streaming support for standard SQM hardware (e.g., Unihedron sensors) via API.', icon: 'fa-microchip' }, { t: 'Elevation-Corrected Metrics', d: 'Automated adjustments of lux readings based on site altitude above sea level.', icon: 'fa-mountain' }] },
+  { id: 2, name: 'Orbital Debris Tracker', cat: 'Space', icon: 'fa-satellite', tech: 'TLE & Kessler Simulation', img: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2072&auto=format&fit=crop', features: [{ t: 'Kessler Syndrome Simulator', d: 'An interactive engine demonstrating chain-reaction collision probabilities.', icon: 'fa-burst' }, { t: 'Launch Window Optimizer', d: 'Algorithms for aerospace engineers to calculate optimal launch trajectories to avoid high-density debris zones.', icon: 'fa-rocket' }, { t: 'Orbit-Specific Filtering', d: 'Categorization and visualization of objects based on LEO, MEO, and GEO orbital regimes.', icon: 'fa-layer-group' }] },
+  { id: 3, name: 'Light Pollution Solutions', cat: 'Earth', icon: 'fa-lightbulb', tech: 'AR & Policy Engine', img: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?q=80&w=2070&auto=format&fit=crop', features: [{ t: 'AR-Based Compliance Scanner', d: 'Browser-based augmented reality tool to analyze streetlight emission angles and identify non-compliant fixtures.', icon: 'fa-camera' }, { t: 'Legislative Policy Engine', d: 'A database of global "Dark Sky" ordinances to assist users in drafting technical proposals for local municipalities.', icon: 'fa-gavel' }, { t: 'Energy Efficiency Calculator', d: 'A module projecting power consumption and cost savings for retrofitting cities with "Full Cut-off" lighting.', icon: 'fa-coins' }] },
+  { id: 4, name: 'Atmosphere Analysis', cat: 'Earth', icon: 'fa-cloud', tech: 'Wind Shear & Aerosol Tracking', img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop', features: [{ t: 'Vertical Wind Shear Profiles', d: 'Stratospheric and tropospheric wind data essential for high-precision launch and tracking operations.', icon: 'fa-wind' }, { t: 'Aerosol & Dust Tracking', d: 'Direct integration with regional meteorological data to predict transparency loss due to dust storms.', icon: 'fa-smog' }, { t: 'High-Resolution Cloud Opacity', d: 'Percentage-based cloud density forecasting for determining observational viability.', icon: 'fa-cloud' }] },
+  { id: 5, name: 'Satellite Pass Predictor', cat: 'Space', icon: 'fa-broadcast-tower', tech: 'Albedo & Transit Modeling', img: 'https://images.unsplash.com/photo-1532187863486-abf9dbad1b69?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'Visual Transit Warning System', d: 'Automated alerts for specific deep-sky object transits (e.g., Starlink satellites crossing specific nebulae/galaxies).', icon: 'fa-satellite-dish' }, { t: 'Albedo & Flare Modeling', d: 'Geometric calculations predicting satellite brightness based on solar reflection angles (Specular vs. Diffuse reflection).', icon: 'fa-sun' }] },
+  { id: 6, name: 'Space Weather Alerts', cat: 'Space', icon: 'fa-sun', tech: 'CME & Radiation Forecasting', img: 'https://images.unsplash.com/photo-1614728263952-84ea256f9679?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'CME Propagation Forecasting', d: 'Predictive modeling for Coronal Mass Ejections (CME) and their estimated Earth-impact timelines.', icon: 'fa-explosion' }, { t: 'Radiation Impact Analysis', d: 'Quantitative assessment of solar flux impacts on sensitive ground-based electronics and orbital sensors.', icon: 'fa-radiation' }] },
+  { id: 7, name: 'Engineering Sandbox', cat: 'Research', icon: 'fa-flask', tech: 'Power & Propulsion Planner', img: 'https://images.unsplash.com/photo-1517976547714-720226b864c1?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'Satellite Power Budgeting', d: 'Interactive simulation of solar panel charging cycles vs. eclipse (shadow) duration for custom satellite power management.', icon: 'fa-battery-full' }, { t: 'Chemical vs. Electric Propulsion', d: 'Calculation tool for determining fuel mass/requirements based on ΔV (Delta-V) maneuver planning.', icon: 'fa-fire-flame-curved' }] },
+  { id: 8, name: 'Community & Research', cat: 'Research', icon: 'fa-users', tech: 'Collaboration & Marketplace', img: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?q=80&w=2022&auto=format&fit=crop', features: [{ t: 'Collaborative Observation Logs', d: 'Shared project spaces allowing multiple users to synchronize observation data for joint research efforts.', icon: 'fa-users-rectangle' }, { t: 'Technical Marketplace', d: 'Curated list of high-performance optics, light-pollution suppression filters, and custom telescope build components with peer-reviewed ratings.', icon: 'fa-store' }] },
+  { id: 9, name: 'OrbitSphere Marketplace', cat: 'Commerce', icon: 'fa-store', tech: 'Scientific Hardware & Digital Assets', img: 'https://images.unsplash.com/photo-1556761175-5973dc0f32e7?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'Expert Trust Score', d: 'A product review system verified by registered scientists and engineers.', icon: 'fa-shield-halved' }, { t: 'Secure Payment Integration', d: 'API implementation for Stripe/PayPal with automated invoicing.', icon: 'fa-lock' }, { t: 'Specialized Filtering', d: 'Semantic search filters focused on technical specifications (e.g., "nm bandwidth" for filters).', icon: 'fa-filter' }] },
+  { id: 10, name: 'OrbitSphere Consulting', cat: 'Services', icon: 'fa-handshake', tech: 'Expert Booking & Project Bidding', img: 'https://images.unsplash.com/photo-1573497620053-ea5300f94f21?q=80&w=1974&auto=format&fit=crop', features: [{ t: 'Professional Booking System', d: 'Integrated calendar API for scheduling video-based consulting sessions.', icon: 'fa-calendar-check' }, { t: 'Project Bidding Platform', d: 'A freelance-style module for enterprises to post technical challenges for expert submission.', icon: 'fa-gavel' }, { t: 'Escrow Payment System', d: 'Funds held in escrow until the successful delivery/completion of the consulting service.', icon: 'fa-vault' }, { t: 'Document Management', d: 'Encrypted file storage for sharing technical blueprints and CAD files.', icon: 'fa-file-lock' }] }
+];
+
+// RENDER DASHBOARD MODULE CARDS
+const modulesGrid = document.getElementById('modulesGrid');
+modules.forEach(m => {
+  const card = document.createElement('div');
+  card.className = 'tool-card';
+  card.innerHTML = `<div class="tc-bg" style="background-image: url('${m.img}')"></div><div class="tc-content"><div class="num">MODULE / ${String(m.id).padStart(2,'0')}</div><h3>${m.name}</h3><p>${m.tech}</p><div class="stats"><span class="l">${m.cat.toUpperCase()}</span><span class="v">EXPLORE <i class="fas fa-arrow-right"></i></span></div></div>`;
+  card.addEventListener('click', () => openModule(m));
+  modulesGrid.appendChild(card);
+});
+
+// MODULE VIEW LOGIC
+const dashboardView = document.getElementById('dashboardView');
+const moduleView = document.getElementById('moduleView');
+const ordersView = document.getElementById('ordersView');
+let leafletMap = null;
+let currentCheckoutItem = null;
+
+function openModule(m) {
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+  
+  document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+  document.querySelector(`.sb-item[data-module="${m.id}"]`)?.classList.add('active');
+  document.getElementById('pageTitle').textContent = m.name;
+
+  dashboardView.style.display = 'none';
+  ordersView.style.display = 'none';
+  moduleView.style.display = 'block';
+
+  let widgetsHTML = '';
+  if (m.id === 1) widgetsHTML = renderSkyQuality();
+  else if (m.id === 2) widgetsHTML = renderDebrisTracker();
+  else if (m.id === 3) widgetsHTML = renderLightPollution();
+  else if (m.id === 4) widgetsHTML = renderAtmosphere();
+  else if (m.id === 5) widgetsHTML = renderSatellitePass();
+  else if (m.id === 6) widgetsHTML = renderSpaceWeather();
+  else if (m.id === 7) widgetsHTML = renderEngineeringSandbox();
+  else if (m.id === 8) widgetsHTML = renderCommunity();
+  else if (m.id === 9) widgetsHTML = renderMarketplace();
+  else if (m.id === 10) widgetsHTML = renderConsulting();
+
+  moduleView.innerHTML = `
+    <div class="mv-top">
+      <button class="mv-back" id="mvBack"><i class="fas fa-arrow-left"></i> Dashboard</button>
+      <h1>${m.name}</h1>
+      <div class="live-tag"><span class="dot"></span> LIVE DATA STREAM</div>
+    </div>
+    <div class="mv-hero" style="background-image: url('${m.img}')">
+      <div class="mv-hero-content">
+        <div class="num">MODULE / ${String(m.id).padStart(2,'0')} — ${m.cat.toUpperCase()}</div>
+        <h2>${m.name}</h2>
+        <p>${m.tech}</p>
+      </div>
+    </div>
+    
+    <div class="mv-section-title">Core Capabilities <div class="line"></div></div>
+    <div class="mv-features-grid">
+      ${m.features.map(f => `
+        <div class="mv-feat-card">
+          <div class="feat-ico"><i class="fas ${f.icon}"></i></div>
+          <h4>${f.t}</h4>
+          <p>${f.d}</p>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="mv-section-title">Interactive Workspace <div class="line"></div></div>
+    <div class="mv-widgets">
+      ${widgetsHTML}
+    </div>
+  `;
+  
+  document.getElementById('content').scrollTo({ top: 0, behavior: 'smooth' });
+  document.getElementById('mvBack').addEventListener('click', backToDashboard);
+  
+  setTimeout(() => {
+    if (m.id === 1) initSkyQuality();
+    else if (m.id === 2) initDebrisTracker();
+    else if (m.id === 3) initLightPollution();
+    else if (m.id === 4) initAtmosphere();
+    else if (m.id === 5) initSatellitePass();
+    else if (m.id === 7) initEngineeringSandbox();
+    else if (m.id === 9) initMarketplace();
+    else if (m.id === 10) initConsulting();
+  }, 100);
+}
+
+function backToDashboard() {
+  if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+  moduleView.style.display = 'none';
+  ordersView.style.display = 'none';
+  dashboardView.style.display = 'block';
+  document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+  document.querySelector('.sb-item[data-view="home"]').classList.add('active');
+  document.getElementById('pageTitle').textContent = 'Earth View';
+  document.getElementById('content').scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// WIDGET RENDERERS
+function renderSkyQuality() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card"><h3><i class="fas fa-map-marked-alt"></i> Location Selector</h3><p class="desc">Enter coordinates or click on the map to get real-time SQM data.</p><div class="coord-input"><input type="text" id="sqLat" placeholder="Latitude" value="28.5729"><input type="text" id="sqLon" placeholder="Longitude" value="-80.6490"><button id="sqSearch">QUERY</button></div><canvas id="sqMap" width="400" height="200" style="width:100%;border-radius:12px;background:#0a1a3f;cursor:crosshair"></canvas></div>
+    <div class="mv-card"><h3><i class="fas fa-chart-line"></i> Historical Lux Levels (24h)</h3><p class="desc">Sky brightness in magnitudes per square arcsecond.</p><svg id="sqGraph" viewBox="0 0 400 160" style="width:100%;height:160px"></svg><div style="margin-top:1rem;padding:0.85rem;background:var(--surface-2);border-radius:10px"><div style="font-size:0.75rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">CURRENT READING</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace" id="sqmReading">20.4 mag/arcsec²</div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-layer-group"></i> Bortle Scale Rating</h3><p class="desc">Classifies night sky darkness from 1 (darkest) to 9 (inner city).</p><div class="bortle-scale" id="bortleScale"><div class="bortle-step active" style="background:#1a3a1a" data-b="1">1</div><div class="bortle-step active" style="background:#2a4a2a" data-b="2">2</div><div class="bortle-step active" style="background:#3a5a3a" data-b="3">3</div><div class="bortle-step active" style="background:#4a6a2a" data-b="4">4</div><div class="bortle-step" style="background:#6a6a2a" data-b="5">5</div><div class="bortle-step" style="background:#8a7a2a" data-b="6">6</div><div class="bortle-step" style="background:#aa8a2a" data-b="7">7</div><div class="bortle-step" style="background:#cc9a2a" data-b="8">8</div><div class="bortle-step" style="background:#ff5a2a" data-b="9">9</div></div><div style="display:flex;justify-content:space-between;font-size:0.65rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace"><span>Excellent</span><span>Good</span><span>Poor</span></div></div>
+    <div class="mv-card"><h3><i class="fas fa-exclamation-triangle"></i> Light Pollution Impact Score</h3><p class="desc">Composite score evaluating ecological, astronomical, and health impact.</p><div class="gauge-wrap"><div class="gauge"><svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="55" fill="none" stroke="var(--border)" stroke-width="8"/><circle cx="65" cy="65" r="55" fill="none" stroke="var(--accent)" stroke-width="8" stroke-dasharray="345" stroke-dashoffset="131" stroke-linecap="round"/></svg><div class="gauge-val"><div class="v">62</div><div class="l">/ 100</div></div></div><div style="flex:1;font-size:0.75rem;font-family:'JetBrains Mono',monospace;line-height:1.8"><div>Astronomical: <span style="color:var(--danger);font-weight:700">68/100</span></div><div>Ecological: <span style="color:var(--warning);font-weight:700">54/100</span></div><div>Health: <span style="color:var(--warning);font-weight:700">48/100</span></div><div>Energy Waste: <span style="color:var(--danger);font-weight:700">78/100</span></div></div></div></div>
+  </div>`;
+}
+function initSkyQuality() {
+  const map = document.getElementById('sqMap'); const mctx = map.getContext('2d');
+  function drawMap(marker) {
+    mctx.fillStyle = '#0a1a3f'; mctx.fillRect(0, 0, 400, 200);
+    mctx.fillStyle = '#1a3a5a';
+    [[60,50,40,25],[60,110,25,35],[180,50,50,20],[190,90,30,40],[300,55,60,25],[320,130,30,18]].forEach(p => { mctx.beginPath(); mctx.ellipse(p[0], p[1], p[2], p[3], 0, 0, Math.PI*2); mctx.fill(); });
+    [[100,60],[180,50],[200,100],[300,60],[320,55],[80,110]].forEach(p => { const g = mctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], 30); g.addColorStop(0, 'rgba(255,200,50,0.5)'); g.addColorStop(1, 'rgba(255,200,50,0)'); mctx.fillStyle = g; mctx.beginPath(); mctx.arc(p[0], p[1], 30, 0, Math.PI*2); mctx.fill(); });
+    if (marker) { mctx.strokeStyle = '#00d4ff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(marker.x, marker.y, 8, 0, Math.PI*2); mctx.stroke(); mctx.fillStyle = '#00d4ff'; mctx.beginPath(); mctx.arc(marker.x, marker.y, 3, 0, Math.PI*2); mctx.fill(); }
+  }
+  drawMap({ x: 200, y: 100 });
+  map.addEventListener('click', (e) => { const r = map.getBoundingClientRect(); const x = (e.clientX - r.left) * (400 / r.width); const y = (e.clientY - r.top) * (200 / r.height); drawMap({ x, y }); const lat = (90 - (y / 200) * 180).toFixed(4); const lon = ((x / 400) * 360 - 180).toFixed(4); document.getElementById('sqLat').value = lat; document.getElementById('sqLon').value = lon; updateSQM(lat, lon); });
+  document.getElementById('sqSearch').addEventListener('click', () => updateSQM(document.getElementById('sqLat').value, document.getElementById('sqLon').value));
+  function updateSQM(lat, lon) { const sqm = (18 + Math.random() * 4).toFixed(1); document.getElementById('sqmReading').textContent = sqm + ' mag/arcsec²'; showToast(`SQM updated for ${lat}, ${lon}`); }
+  const svg = document.getElementById('sqGraph'); let pts = []; let y = 80;
+  for (let i = 0; i <= 48; i++) { y += (Math.random() - 0.5) * 15; y = Math.max(30, Math.min(130, y)); if (i > 12 && i < 36) y = Math.max(y, 60 + Math.random() * 20); pts.push([i * (400/48), y]); }
+  const line = pts.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(' ');
+  svg.innerHTML = `<defs><linearGradient id="sqg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity="0.4"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs><path d="${line} L400,160 L0,160 Z" fill="url(#sqg)"/><path d="${line}" stroke="var(--accent)" stroke-width="2" fill="none"/>`;
+}
+
+function renderDebrisTracker() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card"><h3><i class="fas fa-globe"></i> Orbital Visualization</h3><p class="desc">Top-down view of tracked objects. Debris (red), spent stages (orange), operational satellites (cyan).</p><canvas id="debrisCanvas" width="400" height="400" style="width:100%;max-width:400px;border-radius:12px;background:#050a1f;display:block;margin:0 auto"></canvas></div>
+    <div class="mv-card"><h3><i class="fas fa-filter"></i> Object Classification</h3><p class="desc">Filter tracked objects by type. Data parsed from Space-Track TLE feeds.</p><div class="obj-filter" id="objFilter"><span class="fchip active" data-type="all">ALL (36,872)</span><span class="fchip" data-type="debris">DEBRIS (28,441)</span><span class="fchip" data-type="stage">SPENT STAGES (2,103)</span><span class="fchip" data-type="sat">OPERATIONAL (8,431)</span></div><div style="font-size:0.75rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace;margin-bottom:0.5rem">SAMPLE TLE DATA:</div><div style="background:var(--surface-2);border-radius:10px;padding:0.85rem;font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--fg);line-height:1.6">1 25544U 98067A   24091.50000000  .00016717  00000-0  10270-3 0  9999<br>2 25544  51.6400 121.1234 0001234  45.6789 314.5678 15.50000000123456</div></div>
+    <div class="mv-card"><h3><i class="fas fa-triangle-exclamation"></i> Proximity Alerts</h3><p class="desc">Objects within close proximity to operational satellites.</p><div class="obj-list"><div class="obj-row"><span class="badge" style="background:#ff3b5c"></span><span>COSMOS 1408-DEB-234</span><span>DEBRIS</span><span class="risk high">47m</span></div><div class="obj-row"><span class="badge" style="background:#ff9500"></span><span>SL-16 R/B #34622</span><span>SPENT STAGE</span><span class="risk med">120m</span></div><div class="obj-row"><span class="badge" style="background:#ff3b5c"></span><span>FENGYUN-1C DEB #472</span><span>DEBRIS</span><span class="risk high">89m</span></div><div class="obj-row"><span class="badge" style="background:#ff9500"></span><span>CZ-6B DEB #128</span><span>DEBRIS</span><span class="risk med">340m</span></div><div class="obj-row"><span class="badge" style="background:#00b377"></span><span>STARLINK-30421</span><span>SATELLITE</span><span class="risk low">890m</span></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-chart-bar"></i> Object Distribution by Orbit</h3><p class="desc">Current distribution across orbital regimes.</p><div style="font-family:'JetBrains Mono',monospace;font-size:0.8rem"><div style="display:flex;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid var(--border)"><span>LEO (160-2000 km)</span><span style="color:var(--accent);font-weight:700">28,841</span></div><div style="display:flex;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid var(--border)"><span>MEO (2000-35786 km)</span><span style="color:var(--accent);font-weight:700">2,103</span></div><div style="display:flex;justify-content:space-between;padding:0.5rem 0;border-bottom:1px solid var(--border)"><span>GEO (35786 km)</span><span style="color:var(--accent);font-weight:700">5,928</span></div><div style="display:flex;justify-content:space-between;padding:0.5rem 0"><span>HEO (Elliptical)</span><span style="color:var(--accent);font-weight:700">1,820</span></div></div><div style="margin-top:1rem;padding:0.75rem;background:rgba(255,59,92,0.08);border-radius:10px;border-left:3px solid var(--danger)"><div style="font-size:0.75rem;font-weight:600;color:var(--danger)">CRITICAL ALERT</div><div style="font-size:0.85rem;margin-top:0.25rem">23 high-risk conjunction events predicted in 72 hours.</div></div></div>
+  </div>`;
+}
+function initDebrisTracker() {
+  const canvas = document.getElementById('debrisCanvas'); const ctx = canvas.getContext('2d'); let objs = []; let filterType = 'all';
+  for (let i = 0; i < 200; i++) { const r = 50 + Math.random() * 140; const a = Math.random() * Math.PI * 2; const type = Math.random() < 0.7 ? 'debris' : (Math.random() < 0.5 ? 'stage' : 'sat'); objs.push({ r, a, type, speed: 0.002 + Math.random() * 0.005 }); }
+  function draw() {
+    ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, 400, 400);
+    const g = ctx.createRadialGradient(200, 200, 0, 200, 200, 40); g.addColorStop(0, '#1144aa'); g.addColorStop(1, '#0a1a3f'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(200, 200, 40, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,87,255,0.1)'; [80, 120, 160, 190].forEach(r => { ctx.beginPath(); ctx.arc(200, 200, r, 0, Math.PI*2); ctx.stroke(); });
+    objs.forEach(o => { if (filterType !== 'all' && o.type !== filterType) return; const color = o.type === 'debris' ? '#ff3b5c' : o.type === 'stage' ? '#ff9500' : '#00d4ff'; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(200 + Math.cos(o.a) * o.r, 200 + Math.sin(o.a) * o.r, o.type === 'sat' ? 2.5 : 1.5, 0, Math.PI*2); ctx.fill(); o.a += o.speed; });
+    requestAnimationFrame(draw);
+  }
+  draw();
+  document.querySelectorAll('#objFilter .fchip').forEach(c => { c.addEventListener('click', () => { document.querySelectorAll('#objFilter .fchip').forEach(x => x.classList.remove('active')); c.classList.add('active'); filterType = c.dataset.type; }); });
+}
+
+function renderLightPollution() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card" style="grid-column:1/-1">
+      <h3><i class="fas fa-map-marked-alt"></i> Global Light Pollution Map (VIIRS)</h3>
+      <p class="desc">Real interactive map showing where there is too much light. Click on the map or use the search box to jump to a country. Red areas indicate extreme light pollution.</p>
+      <div class="coord-input">
+        <input type="text" id="mapSearch" placeholder="Search country (e.g., Japan, Italy, USA)">
+        <button id="mapSearchBtn" style="grid-column: span 2;">FLY TO LOCATION</button>
+      </div>
+      <div id="lightPollutionMap"></div>
+      <div class="map-legend">
+        <div class="legend-item"><div class="legend-dot" style="background: #ff0000;"></div> Extreme (>300 nW)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #ff8800;"></div> High (100-300 nW)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #ffff00;"></div> Moderate (50-100 nW)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #00ff00;"></div> Low (10-50 nW)</div>
+        <div class="legend-item"><div class="legend-dot" style="background: #000; border: 1px solid #fff;"></div> Dark Sky (<10 nW)</div>
+      </div>
+    </div>
+    <div class="mv-card" style="grid-column:1/-1">
+      <h3><i class="fas fa-info-circle"></i> Selected Location Data</h3>
+      <div class="map-info-card" id="mapInfoCard">
+        <div class="data-row"><span>Selected Location</span><span class="v" id="mapLoc">Click on map</span></div>
+        <div class="data-row"><span>Coordinates</span><span class="v" id="mapCoords">--</span></div>
+        <div class="data-row"><span>Radiance (nW/cm²/sr)</span><span class="v" id="mapRad">--</span></div>
+        <div class="data-row"><span>Sky Brightness</span><span class="v" id="mapBrt">--</span></div>
+        <div class="data-row"><span>Bortle Class</span><span class="v" id="mapBortle">--</span></div>
+        <div class="data-row"><span>Ecological Impact</span><span class="v" id="mapEco">--</span></div>
+      </div>
+    </div>
+    <div class="mv-card" style="grid-column:1/-1"><h3><i class="fas fa-lightbulb"></i> Luminaire Comparison</h3><p class="desc">Interactive simulation showing light distribution patterns.</p><div class="luminaire-compare"><div class="luminaire-side good"><span class="type-badge">FULL CUT-OFF</span><h4>Shielded Fixture</h4><div style="background:var(--surface-2);border-radius:12px;padding:1px"><canvas id="lumGood" width="180" height="160" style="width:100%;display:block"></canvas></div><div class="luminaire-stats"><div class="luminaire-stat"><div class="l">UPWARD LIGHT</div><div class="v">2%</div></div><div class="luminaire-stat"><div class="l">EFFICIENCY</div><div class="v">89 lm/W</div></div><div class="luminaire-stat"><div class="l">SKY GLOW</div><div class="v">LOW</div></div><div class="luminaire-stat"><div class="l">COMPLIANCE</div><div class="v">PASS</div></div></div></div><div class="luminaire-side bad"><span class="type-badge">UNSHIELDED</span><h4>Drop Lens Fixture</h4><div style="background:var(--surface-2);border-radius:12px;padding:1px"><canvas id="lumBad" width="180" height="160" style="width:100%;display:block"></canvas></div><div class="luminaire-stats"><div class="luminaire-stat"><div class="l">UPWARD LIGHT</div><div class="v">34%</div></div><div class="luminaire-stat"><div class="l">EFFICIENCY</div><div class="v">62 lm/W</div></div><div class="luminaire-stat"><div class="l">SKY GLOW</div><div class="v">HIGH</div></div><div class="luminaire-stat"><div class="l">COMPLIANCE</div><div class="v">FAIL</div></div></div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-calculator"></i> Energy Efficiency Calculator</h3><p class="desc">Project power consumption and cost savings for retrofitting.</p><div class="slider-row"><label>FIXTURES</label><input type="range" id="lumCount" min="100" max="10000" value="1000" step="100"><div class="val" id="lumCountVal">1000</div></div><div class="slider-row"><label>HOURS/DAY</label><input type="range" id="lumHours" min="4" max="14" value="10" step="1"><div class="val" id="lumHoursVal">10h</div></div><div style="margin-top:1rem;padding:0.85rem;background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px"><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">ANNUAL SAVINGS (FULL CUT-OFF)</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace" id="lumSavings">$48,200</div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-clipboard-check"></i> Legislative Policy Engine</h3><p class="desc">Ordinance compliance checklist based on IDA standards.</p><div class="checklist"><div class="check-item checked"><div class="box"><i class="fas fa-check"></i></div><span class="text">Full cut-off fixture (0% upward light)</span></div><div class="check-item checked"><div class="box"><i class="fas fa-check"></i></div><span class="text">Color temperature ≤ 3000K</span></div><div class="check-item checked"><div class="box"><i class="fas fa-check"></i></div><span class="text">Mounting height ≤ 8m</span></div><div class="check-item"><div class="box"></div><span class="text">Dimming controls after midnight</span></div><div class="check-item checked"><div class="box"><i class="fas fa-check"></i></div><span class="text">Shielding angle ≥ 90°</span></div></div></div>
+  </div>`;
+}
+function initLightPollution() {
+  leafletMap = L.map('lightPollutionMap', { zoomControl: true }).setView([30, 0], 2);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '© OpenStreetMap, © CARTO', maxZoom: 18 }).addTo(leafletMap);
+  L.tileLayer('https://map1.vis.earthdata.nasa.gov/wmts-webmerc/VIIRS_Black_Marble/default/{time}/{tilematrixset}{maxZoom}/{z}/{y}/{x}.{format}', {
+    attribution: 'NASA GIBS', maxZoom: 8, maxNativeZoom: 8, tileSize: 256, format: 'jpg', time: '', tilematrixset: 'GoogleMapsCompatible_Level13', opacity: 0.85
+  }).addTo(leafletMap);
+
+  // Add colored markers for extreme light pollution areas
+  const extremeLights = [
+    { lat: 40.7128, lon: -74.0060, name: 'New York City', rad: 450 },
+    { lat: 35.6762, lon: 139.6503, name: 'Tokyo', rad: 520 },
+    { lat: 51.5074, lon: -0.1278, name: 'London', rad: 380 },
+    { lat: 48.8566, lon: 2.3522, name: 'Paris', rad: 410 },
+    { lat: 22.3193, lon: 114.1694, name: 'Hong Kong', rad: 480 },
+    { lat: 19.0760, lon: 72.8777, name: 'Mumbai', rad: 350 },
+    { lat: -23.5505, lon: -46.6333, name: 'São Paulo', rad: 360 },
+    { lat: 55.7558, lon: 37.6173, name: 'Moscow', rad: 390 },
+    { lat: 37.7749, lon: -122.4194, name: 'San Francisco', rad: 340 },
+    { lat: 34.0522, lon: -118.2437, name: 'Los Angeles', rad: 460 },
+    { lat: 31.2304, lon: 121.4737, name: 'Shanghai', rad: 470 },
+    { lat: 28.6139, lon: 77.2090, name: 'New Delhi', rad: 330 }
+  ];
+
+  extremeLights.forEach(c => {
+    let color = '#ff0000';
+    if (c.rad < 400) color = '#ff8800';
+    L.circleMarker([c.lat, c.lon], {
+      radius: 8, fillColor: color, color: '#fff', weight: 1, opacity: 1, fillOpacity: 0.8
+    }).addTo(leafletMap).bindPopup(`<b>${c.name}</b><br>Radiance: ${c.rad} nW/cm²/sr<br>Status: <span style="color:#ff0000;font-weight:700">EXTREME</span>`);
+  });
+
+  leafletMap.on('click', function(e) {
+    const lat = e.latlng.lat.toFixed(4);
+    const lon = e.latlng.lng.toFixed(4);
+    
+    // Simulate radiance data based on coordinates
+    const rad = Math.floor(Math.random() * 550);
+    let brt = 'Low (Rural)'; let bortle = 'Class 3'; let eco = 'Minimal'; let colClass = 'v';
+    if (rad > 300) { brt = 'Extreme (City Center)'; bortle = 'Class 9'; eco = 'Severe'; colClass = 'v danger'; }
+    else if (rad > 100) { brt = 'High (Suburban)'; bortle = 'Class 6'; eco = 'Moderate'; colClass = 'v warn'; }
+    else if (rad > 50) { brt = 'Moderate'; bortle = 'Class 5'; eco = 'Low'; colClass = 'v warn'; }
+    else if (rad > 10) { brt = 'Low (Rural)'; bortle = 'Class 3'; eco = 'Minimal'; colClass = 'v'; }
+    else { brt = 'None (Dark Sky)'; bortle = 'Class 1'; eco = 'None'; colClass = 'v'; }
+
+    const locEl = document.getElementById('mapLoc');
+    const coEl = document.getElementById('mapCoords');
+    const raEl = document.getElementById('mapRad');
+    const brEl = document.getElementById('mapBrt');
+    const boEl = document.getElementById('mapBortle');
+    const ecEl = document.getElementById('mapEco');
+    
+    if (locEl) {
+      locEl.textContent = `${lat}, ${lon}`;
+      coEl.textContent = `${lat}°, ${lon}°`;
+      raEl.textContent = `${rad} nW/cm²/sr`;
+      raEl.className = colClass;
+      brEl.textContent = brt;
+      boEl.textContent = bortle;
+      ecEl.textContent = eco;
+      ecEl.className = colClass;
+    }
+
+    L.popup().setLatLng(e.latlng).setContent(`<b>Radiance:</b> ${rad} nW/cm²/sr<br><b>Bortle:</b> ${bortle}<br><b>Impact:</b> ${eco}`).openOn(leafletMap);
+  });
+
+  document.getElementById('mapSearchBtn').addEventListener('click', () => {
+    const q = document.getElementById('mapSearch').value.toLowerCase();
+    const locations = { 'japan': [36, 138, 5], 'tokyo': [35.6762, 139.6503, 6], 'italy': [42, 12, 5], 'usa': [40, -100, 4], 'nyc': [40.7128, -74.0060, 7], 'uk': [54, -2, 5], 'london': [51.5074, -0.1278, 7], 'china': [35, 105, 4], 'shanghai': [31.2304, 121.4737, 7] };
+    const result = locations[q];
+    if (result) { leafletMap.flyTo([result[0], result[1]], result[2]); showToast(`Flying to ${q}...`); } else { showToast(`Location not found.`); }
+  });
+
+  function drawLum(id, shielded) { const c = document.getElementById(id); const ctx = c.getContext('2d'); ctx.clearRect(0, 0, 180, 160); ctx.fillStyle = '#2a3a1a'; ctx.fillRect(0, 130, 180, 30); ctx.fillStyle = '#555'; ctx.fillRect(85, 40, 10, 90); ctx.fillStyle = shielded ? '#00b377' : '#ff3b5c'; ctx.fillRect(75, 30, 40, 15); const cx = 95, cy = 45; for (let a = shielded ? 30 : -20; a <= (shielded ? 150 : 200); a += 4) { const rad = a * Math.PI / 180; const g = ctx.createLinearGradient(cx, cy, cx + Math.cos(rad) * 100, cy + Math.sin(rad) * 100); g.addColorStop(0, 'rgba(255,230,100,0.4)'); g.addColorStop(1, 'rgba(255,230,100,0)'); ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(rad) * 100, cy + Math.sin(rad) * 100); ctx.stroke(); } }
+  drawLum('lumGood', true); drawLum('lumBad', false);
+  document.getElementById('lumCount').addEventListener('input', e => { document.getElementById('lumCountVal').textContent = e.target.value; calcSavings(); });
+  document.getElementById('lumHours').addEventListener('input', e => { document.getElementById('lumHoursVal').textContent = e.target.value + 'h'; calcSavings(); });
+  function calcSavings() { const c = parseInt(document.getElementById('lumCount').value); const h = parseInt(document.getElementById('lumHours').value); const s = c * h * 365 * 0.04 * 0.41; document.getElementById('lumSavings').textContent = '$' + s.toLocaleString(undefined, {maximumFractionDigits:0}); }
+  document.querySelectorAll('.check-item').forEach(ci => ci.addEventListener('click', () => ci.classList.toggle('checked')));
+}
+
+function renderAtmosphere() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card"><h3><i class="fas fa-eye"></i> Seeing Index</h3><p class="desc">Atmospheric turbulence measurement. Lower values indicate sharper images.</p><div class="gauge-wrap"><div class="gauge"><svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="55" fill="none" stroke="var(--border)" stroke-width="8"/><circle cx="65" cy="65" r="55" fill="none" stroke="var(--success)" stroke-width="8" stroke-dasharray="345" stroke-dashoffset="220" stroke-linecap="round"/></svg><div class="gauge-val"><div class="v">2.1"</div><div class="l">ARCSEC</div></div></div><div style="flex:1;font-size:0.85rem"><div style="font-weight:600;color:var(--success)">GOOD SEEING</div><div style="color:var(--fg-muted);font-size:0.8rem">Excellent for planetary observation.</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-cloud"></i> Cloud Opacity & Humidity</h3><p class="desc">High-resolution cloud density forecasting.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem"><div style="background:var(--surface-2);border-radius:12px;padding:1rem;text-align:center"><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">CLOUD OPACITY</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">12%</div></div><div style="background:var(--surface-2);border-radius:12px;padding:1rem;text-align:center"><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">HUMIDITY</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">34%</div></div><div style="background:var(--surface-2);border-radius:12px;padding:1rem;text-align:center"><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">AEROSOLS</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">Low</div></div><div style="background:var(--surface-2);border-radius:12px;padding:1rem;text-align:center"><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">WIND SHEAR</div><div style="font-size:1.8rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">4kt</div></div></div></div>
+    <div class="mv-card" style="grid-column:1/-1"><h3><i class="fas fa-calendar-week"></i> 7-Day Transparency Forecast</h3><p class="desc">Higher bars indicate clearer skies.</p><div class="forecast-bars" style="margin-top:1.5rem;margin-bottom:1.5rem"><div class="forecast-bar good" style="height:75%"><span class="v">7</span><span class="lbl">MON</span></div><div class="forecast-bar good" style="height:85%"><span class="v">8</span><span class="lbl">TUE</span></div><div class="forecast-bar bad" style="height:30%"><span class="v">3</span><span class="lbl">WED</span></div><div class="forecast-bar bad" style="height:20%"><span class="v">2</span><span class="lbl">THU</span></div><div class="forecast-bar good" style="height:60%"><span class="v">6</span><span class="lbl">FRI</span></div><div class="forecast-bar good" style="height:90%"><span class="v">9</span><span class="lbl">SAT</span></div><div class="forecast-bar good" style="height:80%"><span class="v">8</span><span class="lbl">SUN</span></div></div></div>
+  </div>`;
+}
+function initAtmosphere() { /* static */ }
+
+function renderSatellitePass() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1.5fr">
+    <div class="mv-card"><h3><i class="fas fa-compass"></i> Sky Map — Trajectory</h3><p class="desc">Polar projection of the sky showing the next satellite pass.</p><div class="sky-map"><canvas id="skyMap" width="300" height="300"></canvas></div></div>
+    <div class="mv-card"><h3><i class="fas fa-list"></i> Upcoming Visible Passes</h3><p class="desc">Predicted passes brighter than magnitude +4.0.</p><table class="pass-table"><thead><tr><th>SATELLITE</th><th>START</th><th>MAX ALT</th><th>END</th><th>MAG</th><th>DUR</th></tr></thead><tbody><tr><td style="color:var(--accent);font-weight:700">ISS (ZARYA)</td><td>19:42 / NE</td><td>72° / SE</td><td>19:48 / S</td><td style="color:var(--success)">-3.2</td><td>6m</td></tr><tr><td>STARLINK-3042</td><td>20:14 / NW</td><td>45° / NE</td><td>20:19 / E</td><td>+2.1</td><td>5m</td></tr><tr><td>STARLINK-3078</td><td>20:18 / NW</td><td>52° / NE</td><td>20:23 / E</td><td>+2.4</td><td>5m</td></tr><tr><td>HST (HUBBLE)</td><td>21:05 / SW</td><td>38° / SE</td><td>21:09 / NE</td><td>+1.8</td><td>4m</td></tr><tr><td>STARLINK-3101</td><td>21:08 / NW</td><td>61° / N</td><td>21:14 / E</td><td>+2.0</td><td>6m</td></tr><tr><td>CSS (TIANGONG)</td><td>22:33 / SW</td><td>55° / SE</td><td>22:39 / NE</td><td>-1.5</td><td>6m</td></tr></tbody></table></div>
+  </div>`;
+}
+function initSatellitePass() {
+  const c = document.getElementById('skyMap'); const ctx = c.getContext('2d'); ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, 300, 300);
+  ctx.strokeStyle = 'rgba(0,212,255,0.2)'; [40, 80, 120].forEach(r => { ctx.beginPath(); ctx.arc(150, 150, r, 0, Math.PI*2); ctx.stroke(); });
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = '12px JetBrains Mono'; ctx.textAlign = 'center'; ctx.fillText('N', 150, 20); ctx.fillText('S', 150, 290); ctx.fillText('E', 285, 155); ctx.fillText('W', 15, 155);
+  ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(60, 100); ctx.quadraticCurveTo(180, 40, 240, 200); ctx.stroke();
+  ctx.fillStyle = '#00b377'; ctx.beginPath(); ctx.arc(60, 100, 5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'white'; ctx.font = '10px JetBrains Mono'; ctx.fillText('START', 60, 90);
+  ctx.fillStyle = '#ffb800'; ctx.beginPath(); ctx.arc(180, 55, 5, 0, Math.PI*2); ctx.fill(); ctx.fillText('MAX 72°', 180, 45);
+  ctx.fillStyle = '#ff3b5c'; ctx.beginPath(); ctx.arc(240, 200, 5, 0, Math.PI*2); ctx.fill(); ctx.fillText('END', 240, 215);
+}
+
+function renderSpaceWeather() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card"><h3><i class="fas fa-bolt"></i> Kp Index Monitor</h3><p class="desc">Real-time planetary K-index from NOAA SWPC.</p><div class="gauge-wrap"><div class="gauge"><svg width="130" height="130" viewBox="0 0 130 130"><circle cx="65" cy="65" r="55" fill="none" stroke="var(--border)" stroke-width="8"/><circle cx="65" cy="65" r="55" fill="none" stroke="var(--success)" stroke-width="8" stroke-dasharray="345" stroke-dashoffset="258" stroke-linecap="round"/></svg><div class="gauge-val"><div class="v">2.3</div><div class="l">KP INDEX</div></div></div><div style="flex:1"><div style="font-weight:600;color:var(--success)">QUIET CONDITIONS</div><div style="color:var(--fg-muted);font-size:0.8rem">No storms expected in 72h.</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-wind"></i> Solar Wind Data</h3><p class="desc">Real-time parameters from DSCOVR satellite.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:0.6rem"><div style="background:var(--surface-2);border-radius:12px;padding:0.85rem;text-align:center"><div style="font-size:0.65rem;color:var(--fg-muted)">SPEED</div><div style="font-size:1.5rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">412</div><div style="font-size:0.65rem;color:var(--fg-muted)">km/s</div></div><div style="background:var(--surface-2);border-radius:12px;padding:0.85rem;text-align:center"><div style="font-size:0.65rem;color:var(--fg-muted)">DENSITY</div><div style="font-size:1.5rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">3.2</div><div style="font-size:0.65rem;color:var(--fg-muted)">p/cm³</div></div><div style="background:var(--surface-2);border-radius:12px;padding:0.85rem;text-align:center"><div style="font-size:0.65rem;color:var(--fg-muted)">Bz FIELD</div><div style="font-size:1.5rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">-2.1</div><div style="font-size:0.65rem;color:var(--fg-muted)">nT</div></div><div style="background:var(--surface-2);border-radius:12px;padding:0.85rem;text-align:center"><div style="font-size:0.65rem;color:var(--fg-muted)">BT TOTAL</div><div style="font-size:1.5rem;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace">5.4</div><div style="font-size:0.65rem;color:var(--fg-muted)">nT</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-fire"></i> Solar Flare Activity (24h)</h3><p class="desc">M-class and X-class flares can impact communications.</p><table class="pass-table"><thead><tr><th>TIME</th><th>CLASS</th><th>REGION</th><th>IMPACT</th></tr></thead><tbody><tr><td>14:23</td><td style="color:var(--warning);font-weight:700">M2.4</td><td>AR3614</td><td>R1 — Minor radio blackout</td></tr><tr><td>09:17</td><td style="color:var(--warning);font-weight:700">M1.1</td><td>AR3615</td><td>R1 — Minor radio blackout</td></tr><tr><td>22:41</td><td>C7.8</td><td>AR3614</td><td>None</td></tr></tbody></table></div>
+    <div class="mv-card"><h3><i class="fas fa-bell"></i> NOAA SWPC Alert Feed</h3><p class="desc">Automated alerts from NOAA.</p><div class="alert-feed"><div class="alert-item info"><div class="time">14:25</div><div><div style="font-weight:600">M2.4 Solar Flare Detected</div><div style="font-size:0.75rem;color:var(--fg-muted)">Region AR3614. Minor R1 radio blackout possible.</div></div></div><div class="alert-item warning"><div class="time">09:18</div><div><div style="font-weight:600">M1.1 Solar Flare Detected</div><div style="font-size:0.75rem;color:var(--fg-muted)">Region AR3615. HF communications affected.</div></div></div><div class="alert-item info"><div class="time">06:00</div><div><div style="font-weight:600">Daily Forecast Updated</div><div style="font-size:0.75rem;color:var(--fg-muted)">Solar activity expected to be moderate.</div></div></div></div></div>
+  </div>`;
+}
+
+function renderEngineeringSandbox() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card" style="grid-column:1/-1"><h3><i class="fas fa-rocket"></i> Orbit Configuration</h3><p class="desc">Select orbital regime and configure parameters.</p><div class="orbit-tabs" id="orbitTabs"><div class="orbit-tab active" data-orbit="LEO">LEO (Low Earth)</div><div class="orbit-tab" data-orbit="MEO">MEO (Medium Earth)</div><div class="orbit-tab" data-orbit="GEO">GEO (Geostationary)</div></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.75rem"><div class="slider-row"><label>ALTITUDE</label><input type="range" id="orbAlt" min="200" max="35786" value="550" step="10"><div class="val" id="orbAltVal">550 km</div></div><div class="slider-row"><label>INCLINATION</label><input type="range" id="orbInc" min="0" max="180" value="53" step="1"><div class="val" id="orbIncVal">53°</div></div><div class="slider-row"><label>ECCENTRICITY</label><input type="range" id="orbEcc" min="0" max="0.9" value="0.01" step="0.01"><div class="val" id="orbEccVal">0.01</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-circle-nodes"></i> Orbit Visualization</h3><p class="desc">2D projection of the configured orbit.</p><canvas id="orbitCanvas" width="350" height="350" style="width:100%;border-radius:12px;background:#050a1f"></canvas></div>
+    <div class="mv-card"><h3><i class="fas fa-square-root-variable"></i> Mechanics Solver Results</h3><p class="desc">Computed parameters based on configuration.</p><div class="calc-result"><div class="row"><span class="l">ORBITAL PERIOD</span><span class="v" id="resPeriod">95.6 min</span></div><div class="row"><span class="l">VELOCITY</span><span class="v" id="resVel">7.59 km/s</span></div><div class="row"><span class="l">ΔV TO ORBIT</span><span class="v" id="resDV">9.4 km/s</span></div><div class="row"><span class="l">APOGEE</span><span class="v" id="resApogee">561 km</span></div><div class="row"><span class="l">PERIGEE</span><span class="v" id="resPerigee">539 km</span></div><div class="row"><span class="l">COLLISION RISK</span><span class="v" id="resRisk" style="color:var(--warning)">MODERATE</span></div></div></div>
+  </div>`;
+}
+function initEngineeringSandbox() {
+  const alt = document.getElementById('orbAlt'), inc = document.getElementById('orbInc'), ecc = document.getElementById('orbEcc');
+  const canvas = document.getElementById('orbitCanvas'), ctx = canvas.getContext('2d');
+  function update() {
+    const a = parseFloat(alt.value), i = parseFloat(inc.value), e = parseFloat(ecc.value);
+    document.getElementById('orbAltVal').textContent = a + ' km'; document.getElementById('orbIncVal').textContent = i + '°'; document.getElementById('orbEccVal').textContent = e.toFixed(2);
+    const R = 6371; const semi = R + a; const period = 2 * Math.PI * Math.sqrt(semi*semi*semi / 398600.4418); const vel = Math.sqrt(398600.4418 / semi);
+    document.getElementById('resPeriod').textContent = (period/60).toFixed(1) + ' min'; document.getElementById('resVel').textContent = vel.toFixed(2) + ' km/s'; document.getElementById('resDV').textContent = Math.max(8, 9.4 - (a-550)*0.0005).toFixed(1) + ' km/s';
+    document.getElementById('resApogee').textContent = Math.round(a * (1+e)) + ' km'; document.getElementById('resPerigee').textContent = Math.round(a * (1-e)) + ' km';
+    const risk = a < 600 ? 'HIGH' : a < 2000 ? 'MODERATE' : 'LOW'; const re = document.getElementById('resRisk'); re.textContent = risk; re.style.color = risk === 'HIGH' ? 'var(--danger)' : risk === 'MODERATE' ? 'var(--warning)' : 'var(--success)';
+    ctx.fillStyle = '#050a1f'; ctx.fillRect(0, 0, 350, 350);
+    const g = ctx.createRadialGradient(175, 175, 0, 175, 175, 35); g.addColorStop(0, '#1144aa'); g.addColorStop(1, '#0a1a3f'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(175, 175, 35, 0, Math.PI*2); ctx.fill();
+    const oR = 35 + (a / 35786) * 120; ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(175, 175, oR * (1 + e * 3), oR * (1 - e), i * Math.PI / 180 * 0.3, 0, Math.PI * 2); ctx.stroke();
+    const sA = Date.now() * 0.001; const sx = 175 + Math.cos(sA) * oR * (1 + e * 3); const sy = 175 + Math.sin(sA) * oR * (1 - e);
+    ctx.fillStyle = '#00d4ff'; ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI*2); ctx.fill();
+    requestAnimationFrame(update);
+  }
+  update();
+  document.querySelectorAll('#orbitTabs .orbit-tab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('#orbitTabs .orbit-tab').forEach(x => x.classList.remove('active')); t.classList.add('active'); if (t.dataset.orbit === 'LEO') alt.value = 550; else if (t.dataset.orbit === 'MEO') alt.value = 20000; else alt.value = 35786; }));
+}
+
+function renderCommunity() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr 1fr">
+    <div class="mv-card" style="grid-column:1/-1"><h3><i class="fas fa-file-lines"></i> arXiv Research Paper Feed</h3><p class="desc">Automated feed of recent light pollution mitigation studies.</p><div class="arxiv-feed"><div class="arxiv-item"><div style="font-size:0.7rem;color:var(--accent);font-family:'JetBrains Mono',monospace">arXiv:2403.14287 — 2 days ago</div><h4 style="font-size:0.85rem;margin:0.35rem 0">Spectral Characterization of Starlink Gen2 Satellites</h4><div style="font-size:0.7rem;color:var(--fg-muted)">Mallama, A.; Kocifaj, M.</div></div><div class="arxiv-item"><div style="font-size:0.7rem;color:var(--accent);font-family:'JetBrains Mono',monospace">arXiv:2403.11984 — 4 days ago</div><h4 style="font-size:0.85rem;margin:0.35rem 0">Ecological Impact of LED Street Lighting on Urban Insect Populations</h4><div style="font-size:0.7rem;color:var(--fg-muted)">Owens, A.; Cochard, P.</div></div><div class="arxiv-item"><div style="font-size:0.7rem;color:var(--accent);font-family:'JetBrains Mono',monospace">arXiv:2403.09821 — 6 days ago</div><h4 style="font-size:0.85rem;margin:0.35rem 0">Machine Learning Approaches for Predicting Sky Brightness</h4><div style="font-size:0.7rem;color:var(--fg-muted)">Sanchez de Miguel, A.</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-users-rectangle"></i> Collaborative Observation Logs</h3><p class="desc">Active shared research projects.</p><div class="forum-thread"><div class="avatar">DK</div><div><div style="font-size:0.85rem;font-weight:600">SQM sensor calibration at high humidity sites</div><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">by Dr. Kocifaj · 23 replies · 2h ago</div></div></div><div class="forum-thread"><div class="avatar">AS</div><div><div style="font-size:0.85rem;font-weight:600">Starlink Gen2 dielectric mirrors effectiveness</div><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">by A. Sanchez · 47 replies · 4h ago</div></div></div><div class="forum-thread"><div class="avatar">JO</div><div><div style="font-size:0.85rem;font-weight:600">2200K color temperature limit for coastal areas</div><div style="font-size:0.7rem;color:var(--fg-muted);font-family:'JetBrains Mono',monospace">by J. Owens · 12 replies · 6h ago</div></div></div></div>
+    <div class="mv-card"><h3><i class="fas fa-shield-halved"></i> Expert Trust Score System</h3><p class="desc">Verified peer reviews.</p><div class="forum-thread"><div class="avatar">RJ</div><div><div style="font-size:0.85rem;font-weight:600">R. Johnson (PhD Astrophysics)</div><div style="font-size:0.7rem;color:var(--success);font-family:'JetBrains Mono',monospace">Trust Score: 98/100 · 24 reviews</div></div></div><div class="forum-thread"><div class="avatar">ML</div><div><div style="font-size:0.85rem;font-weight:600">M. Lin (Optical Engineer)</div><div style="font-size:0.7rem;color:var(--success);font-family:'JetBrains Mono',monospace">Trust Score: 95/100 · 18 reviews</div></div></div></div>
+  </div>`;
+}
+
+// MARKETPLACE (Module 9)
+const products = [
+  { id: 1, name: 'IDAS LPS-D3 Filter', cat: 'Hardware', spec: 'nm bandwidth: 400-700', price: 220, img: 'https://images.unsplash.com/photo-1614032686099-e648d6dea9b3?q=80&w=1974&auto=format&fit=crop', trust: 98 },
+  { id: 2, name: 'Unihedron SQM-LU', cat: 'Hardware', spec: 'Sensor: Photoresistor', price: 350, img: 'https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1974&auto=format&fit=crop', trust: 99 },
+  { id: 3, name: 'Modular CubeSat Kit', cat: 'Hardware', spec: 'Form Factor: 1U', price: 4500, img: 'https://images.unsplash.com/photo-1517976547714-720226b864c1?q=80&w=1974&auto=format&fit=crop', trust: 95 },
+  { id: 4, name: 'Geospatial Light Map', cat: 'Digital', spec: 'Res: 10m/pixel', price: 50, img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop', trust: 100 },
+  { id: 5, name: 'Atmospheric Stability Pro', cat: 'Digital', spec: 'Data: 1-year hourly', price: 120, img: 'https://images.unsplash.com/photo-1454789548928-9efd52dc4031?q=80&w=2070&auto=format&fit=crop', trust: 97 },
+  { id: 6, name: 'Orbital Sim Dataset', cat: 'Digital', spec: 'LEO/MEO/GEO TLEs', price: 80, img: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2072&auto=format&fit=crop', trust: 99 },
+  { id: 7, name: 'Pro Analysis Plugin', cat: 'Subscription', spec: 'Access: Monthly', price: 15, img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop', trust: 96 },
+  { id: 8, name: 'Ad-Free Browsing', cat: 'Subscription', spec: 'Access: Lifetime', price: 45, img: 'https://images.unsplash.com/photo-1614624532983-4ce03382d63d?q=80&w=1974&auto=format&fit=crop', trust: 100 }
+];
+
+function renderMarketplace() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr">
+    <div class="mv-card">
+      <h3><i class="fas fa-filter"></i> Specialized Filtering</h3>
+      <div class="obj-filter" id="shopFilter">
+        <span class="fchip active" data-cat="all">ALL</span>
+        <span class="fchip" data-cat="Hardware">SCIENTIFIC HARDWARE</span>
+        <span class="fchip" data-cat="Digital">DIGITAL ASSETS</span>
+        <span class="fchip" data-cat="Subscription">SUBSCRIPTIONS</span>
+      </div>
+      <div class="shop-grid" id="shopGrid"></div>
+    </div>
+  </div>`;
+}
+function initMarketplace() {
+  const grid = document.getElementById('shopGrid');
+  let activeFilter = 'all';
+
+  function renderProducts() {
+    grid.innerHTML = '';
+    products.forEach(p => {
+      if (activeFilter !== 'all' && p.cat !== activeFilter) return;
+      const card = document.createElement('div');
+      card.className = 'product-card';
+      card.innerHTML = `
+        <div class="product-img" style="background-image:url('${p.img}')"><span class="cat-badge">${p.cat}</span></div>
+        <div class="product-body">
+          <h4>${p.name}</h4>
+          <div class="spec"><i class="fas fa-microchip"></i> ${p.spec}</div>
+          <div class="trust"><i class="fas fa-shield-halved"></i> Expert Trust: ${p.trust}/100</div>
+          <div class="price-row">
+            <div class="price">$${p.price}</div>
+            <button class="buy-btn" data-id="${p.id}">BUY NOW</button>
+          </div>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+
+    document.querySelectorAll('.buy-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.id);
+        const product = products.find(p => p.id === id);
+        openCheckout(product);
+      });
+    });
+  }
+  renderProducts();
+
+  document.querySelectorAll('#shopFilter .fchip').forEach(c => {
+    c.addEventListener('click', () => {
+      document.querySelectorAll('#shopFilter .fchip').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      activeFilter = c.dataset.cat;
+      renderProducts();
+    });
+  });
+}
+
+// CONSULTING (Module 10)
+const consultants = [
+  { name: 'Dr. Aris Thorne', role: 'Astrodynamics Specialist', creds: 'PhD MIT, 15 yrs NASA JPL', rating: 4.9, reviews: 124, rate: 200, img: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?q=80&w=1974&auto=format&fit=crop' },
+  { name: 'Elena Rostova', role: 'Optical Engineer', creds: 'MSc ETH Zurich, Zemax Expert', rating: 4.8, reviews: 89, rate: 150, img: 'https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?q=80&w=1974&auto=format&fit=crop' },
+  { name: 'Marcus Vance', role: 'Dark Sky Policy Advisor', creds: 'IDA Certified, JD Environmental Law', rating: 5.0, reviews: 56, rate: 300, img: 'https://images.unsplash.com/photo-1568602471122-7832951cc4c5?q=80&w=1974&auto=format&fit=crop' }
+];
+
+function renderConsulting() {
+  return `<div class="mv-grid" style="grid-template-columns:1fr">
+    <div class="mv-card" style="grid-column:1/-1">
+      <h3><i class="fas fa-calendar-check"></i> Professional Booking System</h3>
+      <p class="desc">Schedule video-based consulting sessions with certified experts.</p>
+      <div id="consultantList" style="display:flex;flex-direction:column;gap:1rem"></div>
+    </div>
+    <div class="mv-card" style="grid-column:1/-1">
+      <h3><i class="fas fa-gavel"></i> Project Bidding Platform</h3>
+      <p class="desc">Active technical challenges posted by enterprises.</p>
+      <div class="bid-item">
+        <h5>Municipal Lighting Retrofit - Flagstaff, AZ</h5>
+        <div class="budget">Budget: $45,000</div>
+        <p class="desc">Full city audit and retrofit plan for 2,000 streetlights to meet IDA standards.</p>
+        <button class="btn-primary" style="width:auto;padding:0.5rem 1rem;font-size:0.8rem">Submit Proposal</button>
+      </div>
+      <div class="bid-item">
+        <h5>CubeSat Optical Payload Design</h5>
+        <div class="budget">Budget: $28,000</div>
+        <p class="desc">Design a compact telescope for a 3U CubeSat to track orbital debris.</p>
+        <button class="btn-primary" style="width:auto;padding:0.5rem 1rem;font-size:0.8rem">Submit Proposal</button>
+      </div>
+    </div>
+    <div class="mv-card" style="grid-column:1/-1">
+      <h3><i class="fas fa-vault"></i> Escrow & Document Management</h3>
+      <p class="desc">Secure transaction and file sharing system.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <div style="background:var(--surface-2);padding:1rem;border-radius:10px">
+          <div style="font-weight:600;margin-bottom:0.5rem"><i class="fas fa-shield-halved" style="color:var(--success)"></i> Escrow Status</div>
+          <div style="font-size:0.8rem;color:var(--fg-muted)">Funds are securely held until project milestones are approved.</div>
+        </div>
+        <div style="background:var(--surface-2);padding:1rem;border-radius:10px">
+          <div style="font-weight:600;margin-bottom:0.5rem"><i class="fas fa-file-lock" style="color:var(--accent)"></i> Secure Documents</div>
+          <div style="font-size:0.8rem;color:var(--fg-muted)">Upload encrypted CAD files and blueprints for sharing.</div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+function initConsulting() {
+  const list = document.getElementById('consultantList');
+  consultants.forEach(c => {
+    const card = document.createElement('div');
+    card.className = 'consultant-card';
+    card.innerHTML = `
+      <div class="consultant-avatar" style="background-image:url('${c.img}')"></div>
+      <div class="consultant-info">
+        <h4>${c.name}</h4>
+        <div class="role">${c.role}</div>
+        <div class="creds">${c.creds}</div>
+        <div class="rating">
+          <span class="stars">★★★★★</span>
+          <span>${c.rating} (${c.reviews} reviews)</span>
+        </div>
+        <div class="booking-calendar" id="cal-${c.name.replace(/\s/g,'')}">
+          <div class="time-slot">Mon 10:00</div><div class="time-slot">Tue 14:00</div><div class="time-slot">Wed 09:00</div><div class="time-slot">Thu 16:00</div>
+        </div>
+      </div>
+      <div class="consultant-action">
+        <div class="rate">$${c.rate}<span>/hr</span></div>
+        <button class="btn-primary" style="width:auto;padding:0.5rem 1rem;font-size:0.8rem;margin-top:0.5rem">Book Session</button>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+
+  document.querySelectorAll('.time-slot').forEach(s => {
+    s.addEventListener('click', () => {
+      s.parentElement.querySelectorAll('.time-slot').forEach(x => x.classList.remove('selected'));
+      s.classList.add('selected');
+      showToast('Time slot selected. Proceed to booking.');
+    });
+  });
+}
+
+// ORDERS VIEW
+const myOrders = [
+  { id: 'ORD-8842', name: 'IDAS LPS-D3 Filter', img: 'https://images.unsplash.com/photo-1614032686099-e648d6dea9b3?q=80&w=1974&auto=format&fit=crop', date: '2024-03-10', total: '$235.00', status: 'shipped' },
+  { id: 'ORD-8741', name: 'Pro Analysis Plugin', img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=2070&auto=format&fit=crop', date: '2024-03-02', total: '$15.00', status: 'delivered' },
+  { id: 'ORD-8650', name: 'Geospatial Light Map', img: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=2072&auto=format&fit=crop', date: '2024-02-18', total: '$50.00', status: 'delivered' }
+];
+
+function renderOrdersView() {
+  ordersView.innerHTML = `
+    <div class="mv-top">
+      <button class="mv-back" id="ordersBack"><i class="fas fa-arrow-left"></i> Dashboard</button>
+      <h1>My Orders & Checkout</h1>
+    </div>
+    <div class="mv-section-title">Order History <div class="line"></div></div>
+    <div class="mv-grid" style="grid-template-columns:1fr">
+      <div class="mv-card">
+        ${myOrders.map(o => `
+          <div class="order-item">
+            <div class="img" style="background-image:url('${o.img}')"></div>
+            <div class="info">
+              <h5>${o.name}</h5>
+              <div class="meta">ID: ${o.id} | Date: ${o.date} | Total: ${o.total}</div>
+            </div>
+            <div class="status ${o.status}">${o.status.toUpperCase()}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('ordersBack').addEventListener('click', backToDashboard);
+}
+
+// CHECKOUT MODAL
+function openCheckout(product) {
+  currentCheckoutItem = product;
+  document.getElementById('checkoutItemName').textContent = `Item: ${product.name}`;
+  document.getElementById('checkoutTotal').textContent = `$${product.price.toFixed(2)}`;
+  document.getElementById('checkoutModal').classList.add('open');
+}
+
+document.querySelectorAll('.pay-opt').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.pay-opt').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    // Update total based on shipping
+    const shipSelect = document.getElementById('shipLocation');
+    const shipCost = shipSelect.value.includes('15') ? 15 : shipSelect.value.includes('20') ? 20 : shipSelect.value.includes('35') ? 35 : 0;
+    if (currentCheckoutItem) {
+      document.getElementById('checkoutTotal').textContent = `$${(currentCheckoutItem.price + shipCost).toFixed(2)}`;
+    }
+  });
+});
+
+document.getElementById('shipLocation').addEventListener('change', (e) => {
+  const shipCost = e.target.value.includes('15') ? 15 : e.target.value.includes('20') ? 20 : e.target.value.includes('35') ? 35 : 0;
+  if (currentCheckoutItem) {
+    document.getElementById('checkoutTotal').textContent = `$${(currentCheckoutItem.price + shipCost).toFixed(2)}`;
+  }
+});
+
+document.getElementById('checkoutSubmit').addEventListener('click', () => {
+  if (!currentCheckoutItem) return;
+  const shipLoc = document.getElementById('shipLocation').value;
+  const payMethod = document.querySelector('.pay-opt.active').dataset.pay;
+  
+  // Add to orders
+  myOrders.unshift({
+    id: 'ORD-' + Math.floor(8000 + Math.random() * 2000),
+    name: currentCheckoutItem.name,
+    img: currentCheckoutItem.img,
+    date: new Date().toISOString().split('T')[0],
+    total: document.getElementById('checkoutTotal').textContent,
+    status: 'processing'
+  });
+
+  document.getElementById('checkoutModal').classList.remove('open');
+  showToast(`Order placed successfully via ${payMethod}. Shipping to ${shipLoc.split('—')[0]}.`);
+  currentCheckoutItem = null;
+  
+  // Open orders view
+  document.querySelector('.sb-item[data-view="orders"]').click();
+});
+
+// ARTICLES
+const articles = [
+  { img: 'https://images.unsplash.com/photo-1454789548928-9efd52dc4031?q=80&w=2070&auto=format&fit=crop', badge: 'FEATURED', cat: 'Climate', title: 'The Hidden Cost of Megaconstellations', excerpt: 'With over 8,000 Starlink satellites in orbit, ground-based astronomy faces an existential threat.', body: `<p>Astronomers report that <strong>satellite trails</strong> now corrupt up to 35% of long-exposure images from major observatories.</p><p>Researchers estimate the cost at <strong>$2.3 billion</strong> in compromised research over the next decade.</p>` },
+  { img: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?q=80&w=2072&auto=format&fit=crop', badge: 'DEBRIS', cat: 'Space', title: 'Kessler Syndrome: Tipping Point?', excerpt: 'A recent near-miss highlights growing collision risks in LEO.', body: `<p>Two defunct satellite fragments passed within <strong>47 meters</strong> of each other at 14 km/s.</p>` },
+  { img: 'https://images.unsplash.com/photo-1614728263952-84ea256f9679?q=80&w=1974&auto=format&fit=crop', badge: 'WEATHER', cat: 'Solar', title: 'Solar Maximum 2024', excerpt: 'The Sun is reaching peak activity. Aurora sightings and GPS disruptions ahead.', body: `<p>Sunspot counts exceed <strong>160 per day</strong>, the highest in two decades.</p>` },
+  { img: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?q=80&w=2070&auto=format&fit=crop', badge: 'POLLUTION', cat: 'Earth', title: 'Reclaiming the Night', excerpt: 'Cities that cut light pollution protect astronomy and save money.', body: `<p>Light pollution affects <strong>83% of the global population</strong>.</p>` }
+];
+const articlesGrid = document.getElementById('articlesGrid');
+articles.forEach((a, i) => { const card = document.createElement('div'); card.className = 'article-card' + (i === 0 ? ' featured' : ''); card.innerHTML = `<div class="img" style="background-image:url('${a.img}')"><span class="badge">${a.badge}</span></div><div class="body"><div class="meta"><span>${a.cat}</span><span>•</span><span>${4+i} min read</span></div><h4>${a.title}</h4><p>${a.excerpt}</p><span class="read">READ ARTICLE <i class="fas fa-arrow-right"></i></span></div>`; card.addEventListener('click', () => { document.getElementById('artMeta').textContent = `${a.cat.toUpperCase()} • ORBITAL JOURNAL`; document.getElementById('artTitle').textContent = a.title; document.getElementById('artBody').innerHTML = a.body; document.getElementById('articleModal').classList.add('open'); }); articlesGrid.appendChild(card); });
+
+// AI ASSISTANT
+const aiPanel = document.getElementById('aiPanel');
+document.getElementById('aiFab').addEventListener('click', () => aiPanel.classList.toggle('open'));
+document.getElementById('aiClose').addEventListener('click', () => aiPanel.classList.remove('open'));
+const aiMessages = document.getElementById('aiMessages'), aiInput = document.getElementById('aiInput');
+function aiReply(q) { q = q.toLowerCase(); if (q.includes('debris')||q.includes('collision')) return 'I detected <strong>23 high-risk debris objects</strong> in LEO.'; if (q.includes('sky')||q.includes('star')) return 'Tonight\'s sky quality: <strong>Bortle Class 4</strong>, limiting magnitude 5.8.'; if (q.includes('solar')||q.includes('storm')) return 'Current space weather: <strong>Quiet</strong>. Kp index 2.3.'; return 'I can help with sky quality, debris tracking, atmospheric analysis, satellite passes, and more!'; }
+function sendAi() { const t = aiInput.value.trim(); if (!t) return; const u = document.createElement('div'); u.className = 'ai-msg user'; u.textContent = t; aiMessages.appendChild(u); aiInput.value = ''; aiMessages.scrollTop = aiMessages.scrollHeight; setTimeout(() => { const b = document.createElement('div'); b.className = 'ai-msg bot'; b.innerHTML = aiReply(t); aiMessages.appendChild(b); aiMessages.scrollTop = aiMessages.scrollHeight; }, 500); }
+document.getElementById('aiSend').addEventListener('click', sendAi);
+aiInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendAi(); });
+document.querySelectorAll('.ai-sug').forEach(s => s.addEventListener('click', () => { aiInput.value = s.textContent; sendAi(); }));
+
+// MODALS
+const signinModal = document.getElementById('signinModal');
+document.getElementById('signinBtn').addEventListener('click', () => signinModal.classList.add('open'));
+document.getElementById('contactBtn').addEventListener('click', () => signinModal.classList.add('open'));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('.tab').forEach(x => x.classList.remove('active')); t.classList.add('active'); document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none'); document.getElementById('tab-' + t.dataset.tab).style.display = 'block'; }));
+document.getElementById('signinSubmit').addEventListener('click', () => { showToast('Signed in successfully.'); signinModal.classList.remove('open'); });
+document.getElementById('signinSubmit2').addEventListener('click', () => { showToast('Phone verified.'); signinModal.classList.remove('open'); });
+const themeModal = document.getElementById('themeModal');
+document.getElementById('themeBtn').addEventListener('click', () => themeModal.classList.add('open'));
+document.querySelectorAll('.theme-opt').forEach(t => t.addEventListener('click', () => { document.querySelectorAll('.theme-opt').forEach(x => x.classList.remove('active')); t.classList.add('active'); document.documentElement.setAttribute('data-theme', t.dataset.theme); showToast('Theme updated.'); setTimeout(() => themeModal.classList.remove('open'), 300); }));
+const helpModal = document.getElementById('helpModal');
+document.getElementById('helpBtn').addEventListener('click', () => helpModal.classList.add('open'));
+document.getElementById('helpSubmit').addEventListener('click', () => { showToast('Ticket submitted.'); helpModal.classList.remove('open'); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('.modal-bg').classList.remove('open')));
+document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+// SIDEBAR NAVIGATION
+document.querySelectorAll('.sb-item[data-view]').forEach(n => {
+  n.addEventListener('click', () => {
+    if (leafletMap) { leafletMap.remove(); leafletMap = null; }
+    document.querySelectorAll('.sb-item').forEach(x => x.classList.remove('active'));
+    n.classList.add('active');
+    moduleView.style.display = 'none';
+    dashboardView.style.display = 'none';
+    
+    const view = n.dataset.view;
+    document.getElementById('pageTitle').textContent = view === 'home' ? 'Earth View' : view.charAt(0).toUpperCase() + view.slice(1);
+    
+    if (view === 'orders') {
+      ordersView.style.display = 'block';
+      renderOrdersView();
+    } else {
+      dashboardView.style.display = 'block';
+      if (view === 'articles') document.getElementById('articlesSection').scrollIntoView({ behavior: 'smooth' });
+      else document.getElementById('content').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+});
+
+document.querySelectorAll('.sb-item[data-module]').forEach(n => {
+  n.addEventListener('click', () => {
+    const id = parseInt(n.dataset.module);
+    const m = modules.find(x => x.id === id);
+    if (m) openModule(m);
+  });
+});
+
+document.getElementById('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.value.trim()) { showToast('Searching: ' + e.target.value); e.target.value = ''; } });
+
+// TOAST
+let toastTimeout;
+function showToast(msg) { const t = document.getElementById('toast'); document.getElementById('toastMsg').textContent = msg; t.classList.add('show'); clearTimeout(toastTimeout); toastTimeout = setTimeout(() => t.classList.remove('show'), 3000); }
+window.showToast = showToast;
+</script>
+</body>
+</html>
